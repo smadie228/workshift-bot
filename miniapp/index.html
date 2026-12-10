@@ -3,49 +3,108 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light"><meta name="theme-color" content="#101923">
-<title>Мои смены</title>
-<link rel="icon" href="./logo.svg" type="image/svg+xml"><link rel="stylesheet" href="./app.css">
+<title>Ритм — смены и доход</title>
+<link rel="icon" href="./logo.svg?v=rhythm-20261210-v15.9" type="image/svg+xml"><link rel="stylesheet" href="./app.css?v=rhythm-20261210-v15.9">
 <script src="./telegram-web-app.js"></script>
-<script defer src="./echarts.min.js"></script><script defer src="./app.js"></script>
+<script defer src="./app.js?v=rhythm-20261210-v15.9"></script>
+<link rel="stylesheet" href="./rhythm-motion.css?v=rhythm-20261210-v15.9">
+<script defer src="./rhythm-motion.js?v=rhythm-20261210-v15.9"></script>
 </head>
-<body data-theme="dark" data-page="home" data-money-private="true">
+<body data-reference="v152" data-detail-build="v153" data-final-build="v154" data-schedule-swipe="v155" data-schedule-sheet="v156" data-rhythm-release="v159" data-mononoke-build="v15.1" data-mononoke="v15" data-experience="v14" data-ui-version="atmosphere-20261127-v8" data-visual-revision="v9" data-ux-revision="v10" data-visual-refinement="v11" data-scene-pack="v12" data-polish="v13" data-theme="dark" data-page="home" data-money-private="true" data-home-scene="night" data-home-scene-preference="auto" data-home-motion="off">
 <a class="skip-link" href="#page-home">Перейти к содержимому</a>
 <main class="shell">
-  <header class="masthead">
-    <div class="identity"><img class="symbol" src="./logo.svg" alt=""><div><h1>Мои смены</h1><p class="brand-note">Время. График. Деньги.</p></div></div>
-    <div class="header-tools"><span id="connection" class="connection" aria-live="polite"><span class="dot"></span>Подключение</span><button class="circle-button privacy-toggle" data-money-toggle type="button" aria-pressed="false" aria-label="Показать суммы" title="Показать суммы"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><path d="M2 12s3.7-6 10-6 10 6 10 6-3.7 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3 21 21"/></svg></button><button class="circle-button" id="theme-switch" aria-label="Сменить тему">☼</button></div>
+  <section id="mn-agenda-extra" class="mn-schedule-dock" aria-label="Расписание" hidden>
+      <button id="mn-schedule-toggle" class="mn-schedule-toggle" type="button" aria-expanded="false" aria-controls="mn-schedule-content" aria-label="Раскрыть расписание">
+        <span class="mn-schedule-title"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><rect x="3" y="5" width="17" height="16" rx="3"/><path d="M7 3v4m9-4v4M3 10h17m-11 5h4m-2-2v4"/><path class="mn-leaf" d="M17 20q4-1 5-6-5 0-5 6Zm0 0-2 2"/></svg><span>Расписание</span></span>
+        <span id="agenda-summary" class="mn-schedule-summary muted"></span>
+        <span class="mn-schedule-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span>
+      </button>
+      </section>
+    <header class="masthead">
+    <div class="identity mn-brand"><span class="mn-emblem" aria-hidden="true"><img src="./assets/mn-mask-cd9b0841aad2.webp" width="44" height="44" alt=""></span><div><h1>Ритм</h1><p class="brand-note mn-subbrand">MONONOKE</p></div></div>
+    <div class="header-tools"><span id="connection" class="connection" aria-live="polite"><span class="dot"></span>Подключение</span><button class="circle-button mn-scene-control" id="home-scene-toggle" type="button" aria-label="Выбрать оформление" title="Выбрать оформление" aria-expanded="false" aria-controls="home-scene-panel"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false" ><path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z"/></svg></button><button class="circle-button privacy-toggle" data-money-toggle type="button" aria-pressed="false" aria-label="Показать суммы" title="Показать суммы"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><path d="M2 12s3.7-6 10-6 10 6 10 6-3.7 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3 21 21"/></svg></button><button class="circle-button" id="theme-switch" aria-label="Сменить тему">☼</button></div>
   </header>
+<section id="home-scene-panel" class="home-scene-panel" aria-label="Атмосфера приложения" hidden>
+        <div class="scene-panel-heading"><h3>Твоя атмосфера</h3><span id="home-scene-status" class="muted" role="status"></span></div>
+        <div class="scene-options" role="group" aria-label="Атмосфера приложения">
+          <button type="button" data-home-scene="forest" aria-pressed="false"><span class="scene-swatch scene-swatch-forest" aria-hidden="true"></span><span>Лес</span></button>
+          <button type="button" data-home-scene="dusk" aria-pressed="false"><span class="scene-swatch scene-swatch-dusk" aria-hidden="true"></span><span>Сумерки</span></button>
+          <button type="button" data-home-scene="night" aria-pressed="false"><span class="scene-swatch scene-swatch-night" aria-hidden="true"></span><span>Ночь</span></button>
+        </div>
+        <div class="scene-preferences"><button type="button" data-home-scene="auto" aria-pressed="true" class="scene-auto">По времени дня</button><button id="home-motion-toggle" type="button" aria-pressed="true" class="scene-motion">Эффекты включены</button></div>
+        <p class="scene-scope-note">Лес, сумерки или ночь — во всём приложении.</p><p id="home-motion-note" class="scene-note">Мягкий свет и отклик при наведении.</p>
+      </section>
   <div id="demo-banner" class="demo-banner">Демо · данные вымышлены</div>
   <div id="offline-banner" class="offline-banner" hidden>Нет связи. Без сети отметки не отправляются и не попадают в рабочее время.</div>
   <div id="connection-banner" class="offline-banner" role="alert" hidden><p id="connection-error"></p><button id="retry-connection" class="small-switch">Повторить загрузку</button></div>
   <section id="write-recovery" class="offline-banner write-recovery" role="alert" hidden><p>Результат последнего сохранения не подтверждён. Проверь его перед новой отметкой.</p><button id="write-retry" class="small-switch">Проверить сохранение</button></section>
+  <div id="shared-period-slot">
   <section class="period-control" aria-label="Период отчёта">
     <div><span class="period-caption">Месяц</span><strong id="calendar-month" class="sr-only"></strong></div>
     <div class="period-actions"><button id="month-prev" aria-label="Предыдущий месяц">‹</button><label class="month-picker"><span class="sr-only">Месяц и год</span><input type="month" id="month-jump" min="2000-01" max="2100-12" aria-label="Выбрать месяц и год"></label><button id="month-next" aria-label="Следующий месяц">›</button></div>
   </section>
   <div class="period-shortcuts"><button id="month-today" class="text-button">Текущий месяц</button><button class="text-button" data-chat="reports">Отчёт за месяц</button></div>
-  <section class="page shown" id="page-home" tabindex="-1" aria-label="Сегодня">
-    <div class="page-heading home-heading"><div><p class="eyebrow">Твой рабочий день</p><h2>Сегодня</h2></div><span id="today-date" class="muted"></span></div>
-    <article class="work-card"><img class="work-art" src="./logo.svg" alt="" aria-hidden="true">
-      <div class="work-card-top"><span id="shift-label" class="state-pill"><span class="dot"></span>Смена не начата</span><span class="card-kicker">МОСКВА</span></div>
-      <div class="time-display" id="live-time">00:00:00</div><h3 id="idle-title" class="idle-title" hidden>Ты вне смены</h3><p class="muted" id="shift-subtitle">Начни смену одним нажатием</p>
-      <div class="shift-meta"><div><span>Приход</span><strong id="shift-start">—</strong></div><div><span>Перерыв</span><strong id="shift-break">—</strong></div><div><span>Сейчас</span><strong id="shift-now">—</strong></div></div><p id="shift-duration-warning" class="shift-warning" role="status" aria-live="polite" hidden></p>
-      <div class="action-buttons"><button class="main-action" id="shift-action">● Пришёл</button><button class="secondary-action" id="break-action" hidden>Завершить ранее начатый перерыв</button></div>
-      <details id="shift-correction-tools" class="shift-correction-tools" hidden><summary>Уточнить время</summary><div class="shift-correction-actions"><button id="attendance-earlier" class="text-button" hidden>Указать фактическое время</button><button id="active-correct" class="text-button" hidden>Исправить текущую смену</button></div></details>
-      <p id="view-only-banner" class="mini-disclaimer" hidden>Отметка сохраняется кнопкой в чате.</p>
+  </div>
+  <section class="page shown" id="page-home" data-home-design="rhythm" tabindex="-1" aria-label="Сегодня">
+    <div class="page-heading home-heading mn-home-heading"><h2 class="sr-only">Сегодня</h2><span class="mn-divider" aria-hidden="true"><i></i><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false" ><path d="M12 22c-2.2-3-7.5-5.5-8-10L2.5 2l6 5 3.5-3 3.5 3 6-5L20 12c-.5 4.5-5.8 7-8 10Z M6 10l4 4-4-1m12-3-4 4 4-1M10 17l2 2 2-2"/></svg><i></i></span><button type="button" id="mn-date" class="mn-date"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false" ><rect x="3" y="5" width="17" height="16" rx="3"/><path d="M7 3v4m9-4v4M3 10h17m-11 5h4m-2-2v4"/><path d="M17 20q4-1 5-6-5 0-5 6Zm0 0-2 2" class="mn-leaf"/></svg><span id="today-date" class="muted"></span></button></div><div id="mn-top-week" class="mn-top-week" role="group" aria-label="Текущая неделя" hidden></div>
+    <article class="work-card">
+      <div class="home-landscape">
+        <div id="home-art" class="home-art" aria-hidden="true"></div>
+        <div class="home-glints" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <span class="landscape-caption" id="home-scene-caption" aria-hidden="true">Лесной свет</span>
+        
+      </div>
+      <div class="work-card-content">
+        <div class="work-card-top"><span id="shift-label" class="state-pill"><span class="dot"></span>Смена не начата</span><span class="card-kicker">ВРЕМЯ МСК</span></div>
+        <div class="time-display" id="live-time">00:00:00</div><div class="mn-shift-heading"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false" ><path d="M20 15.4A9.3 9.3 0 0 1 8.6 3.8 9.4 9.4 0 1 0 20 15.4Z"/></svg><h3 id="idle-title" class="idle-title" hidden>Ты вне смены</h3></div><span id="mn-plan-status" class="mn-plan-status" hidden>По графику</span><span class="mn-divider" aria-hidden="true"><i></i><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false" ><path d="M12 22c-2.2-3-7.5-5.5-8-10L2.5 2l6 5 3.5-3 3.5 3 6-5L20 12c-.5 4.5-5.8 7-8 10Z M6 10l4 4-4-1m12-3-4 4 4-1M10 17l2 2 2-2"/></svg><i></i></span><div id="mn-plan-timeline" class="mn-plan-timeline" hidden><div class="mn-timeline-point"><strong id="mn-plan-start"></strong><small id="mn-start-caption"></small></div><div class="mn-timeline-point"><strong id="mn-plan-end"></strong><small id="mn-end-caption"></small></div></div><p class="muted" id="shift-subtitle">Начни смену одним нажатием</p>
+        <div class="shift-meta"><div><span>Приход</span><strong id="shift-start">—</strong></div><div><span>Перерыв</span><strong id="shift-break">—</strong></div><div><span>Сейчас</span><strong id="shift-now">—</strong></div></div><p id="shift-duration-warning" class="shift-warning" role="status" aria-live="polite" hidden></p>
+        <div class="action-buttons"><button class="main-action" id="shift-action">Пришёл</button><button class="secondary-action" id="break-action" hidden>Завершить ранее начатый перерыв</button></div>
+        
+        <p id="view-only-banner" class="mini-disclaimer" hidden>Отметка сохраняется кнопкой в чате.</p>
+      </div>
+      
     </article>
-    <section class="home-summary" aria-label="Итоги выбранного месяца"><div class="section-heading"><h3>За месяц</h3><button class="text-button" data-nav="calendar" id="month-title-home">Выбрать</button></div>
-    <div class="metrics"><button class="metric tappable" data-nav="calendar" data-mode="table"><span>Отработано</span><strong id="home-hours">—</strong><small id="home-shifts">— смен</small><span class="metric-link">Открыть список ↗</span></button><button class="metric tappable" data-nav="salary"><span>За рабочие часы</span><strong id="home-money">—</strong><small>Без будущего плана</small><span class="metric-link">Посмотреть расчёт ↗</span></button></div></section>
+    <section class="home-shortcuts" aria-label="Быстрые действия">
+      <button id="home-today-plan" class="home-shortcut shortcut-plan" type="button"><span class="shortcut-art" aria-hidden="true"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false" ><path d="M5 4h13a2 2 0 0 1 0 4h-1v11H5a2 2 0 0 1 0-4h2V6a2 2 0 0 1-2-2Zm4 7h5m-5 4h4"/><path d="M17 20q4-1 5-6-5 0-5 6Zm0 0-2 2" class="mn-leaf"/></svg></span><span class="mn-shortcut-ornament" aria-hidden="true"></span><span class="shortcut-copy"><strong>План на сегодня</strong><small>Открыть день</small></span><span class="arrow" aria-hidden="true">›</span></button>
+      <button id="home-payment" class="home-shortcut shortcut-payment" type="button" data-chat="payment"><span class="shortcut-art" aria-hidden="true"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false" ><path d="M4 8h15a2 2 0 0 1 2 2v9H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Zm0 0 11-4 3 4m3 5h-5v3h5"/><path d="M17 20q4-1 5-6-5 0-5 6Zm0 0-2 2" class="mn-leaf"/></svg></span><span class="mn-shortcut-ornament" aria-hidden="true"></span><span class="shortcut-copy"><strong>Пришла выплата</strong><small>Записать сумму</small></span><span class="arrow" aria-hidden="true">›</span></button>
+    </section>
     <section class="agenda-section" id="agenda-section" aria-label="Ближайший график" hidden>
-      <button id="next-plan" class="next-plan" type="button"><span class="next-plan-copy"><span id="next-plan-label" class="eyebrow">Ближайшая смена</span><strong id="next-plan-title">—</strong><span id="next-plan-time" class="muted"></span></span><span class="arrow" aria-hidden="true">›</span></button>
-      <details class="agenda-week"><summary><span>Ближайшие 7 дней</span><span id="agenda-summary" class="muted"></span></summary><div id="agenda-days" class="agenda-days"></div><p class="plan-note">Это график, не отработанное время. Нажми день, чтобы открыть его.</p></details>
+      <div class="section-heading"><h3>На неделе</h3><button class="text-button" data-nav="calendar">Календарь ↗</button></div>
+      <button id="next-plan" class="next-plan" type="button"><span class="ref-next-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/></svg></span><span class="next-plan-copy"><span id="next-plan-label" class="eyebrow">Ближайшая смена</span><strong id="next-plan-title">—</strong><span id="next-plan-time" class="muted"></span></span><span class="arrow" aria-hidden="true">›</span></button>
+      <div id="home-week-strip" class="home-week-strip" role="group" aria-label="Ближайшие семь дней"></div><p id="home-week-status" class="home-week-status"></p>
+      
+    </section>
+    <section class="mn-dashboard-tools" aria-label="Быстрые инструменты">
+      <div class="mn-dashboard-divider" aria-hidden="true"><i></i><span>✧</span><i></i></div>
+      <div class="mn-dashboard-toolrow">
+        <button id="mn-home-correction" type="button" aria-expanded="false" aria-controls="shift-correction-tools mn-dashboard-date-form"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6m-3 0v3M19 5l2 2"/></svg><span>Уточнить<br>отметку</span></button>
+        <button id="mn-home-add-shift" type="button" aria-expanded="false" aria-controls="mn-dashboard-date-form"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/></svg><span>Добавить<br>смену</span></button>
+        <button id="mn-home-analytics" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="13" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="13" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/></svg><span>Аналитика<br>дохода</span></button>
+      </div>
+      <details id="shift-correction-tools" class="shift-correction-tools" hidden><summary>Уточнить отметку</summary><div class="shift-correction-actions"><button id="attendance-earlier" class="text-button" hidden>Указать фактическое время</button><button id="active-correct" class="text-button" hidden>Исправить текущую смену</button></div></details>
+      <form id="mn-dashboard-date-form" class="mn-dashboard-date-form" hidden>
+        <label for="mn-dashboard-date" id="mn-dashboard-date-label">Дата смены</label>
+        <div class="mn-dashboard-date-fields"><input id="mn-dashboard-date" type="date" min="2000-01-01" max="2100-12-31" required autocomplete="off"><button type="submit" class="secondary-action" id="mn-dashboard-date-submit">Открыть день</button></div>
+        <button type="button" id="mn-dashboard-date-cancel" class="text-button">Отмена</button>
+      </form>
+    </section>
+    
+    <section class="home-summary" aria-label="Итоги выбранного месяца">
+      <div class="section-heading"><h3><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 15.4A9.3 9.3 0 0 1 8.6 3.8 9.4 9.4 0 1 0 20 15.4Z"/></svg><span>За месяц</span></h3><button class="text-button" data-nav="calendar" id="month-title-home">Выбрать</button></div>
+      <div class="metrics mn-month-grid">
+        <button class="metric tappable mn-month-hours" data-nav="calendar" data-mode="table"><span>Отработано</span><strong id="home-hours">—</strong><small id="home-shifts">— смен</small><span class="metric-link">Открыть список ↗</span></button>
+        <button class="metric tappable mn-month-money" data-nav="salary"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v4c0 4 12 4 12 0V7M3 11v4c0 4 12 4 12 0v-4M15 5c7-1 8 4 3 6m-3 3c3 0 6-1 6-3V7m-6 10c3 0 6-1 6-3v-3"/></svg><span class="mn-metric-copy"><span>За рабочие часы</span><strong id="home-money">—</strong><small>Без будущего плана</small></span><span class="metric-link">Посмотреть расчёт ↗</span></button>
+        <button class="metric tappable mn-month-average" data-nav="calendar" data-mode="table"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 10 5-5 5 4 8-7m-5 0h5v5M3 14h4v7H3zm7-2h4v9h-4zm7-2h4v11h-4z"/></svg><span class="mn-metric-copy"><span>Средняя смена</span><strong id="home-average-hours">—</strong><small id="home-average-trend">По закрытым сменам</small></span></button>
+      </div>
     </section>
     <article class="small-card tappable" id="alerts-preview" data-nav="review" tabindex="0" role="button"><span class="side-icon" aria-hidden="true">✓</span><div class="grow"><strong id="alerts-title">Проверка записей</strong><p id="alerts-summary">Загрузка…</p></div><span class="arrow">›</span></article>
-    <section class="recent-section"><div class="section-heading"><h3>Последние смены</h3><button class="text-button" data-nav="calendar" data-mode="table">Все →</button></div><div id="recent-shifts" class="stack recent-card"></div></section>
+    <details class="recent-section home-history" id="home-history"><summary><span class="mn-history-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 1 2.7 6.4M3 6v6h6m3-5v5l4 2"/></svg><span>Последние смены</span></span><span class="disclosure-symbol" aria-hidden="true">›</span></summary><div id="recent-shifts" class="stack recent-card"></div><button class="text-button" data-nav="calendar" data-mode="table">Все смены →</button></details>
   </section>
-  <section class="page" id="page-calendar" tabindex="-1" aria-label="Календарь">
-    <div class="page-heading"><div><p class="eyebrow">Работа и отдых</p><h2>Календарь</h2></div><div class="segmented" role="group" aria-label="Вид календаря"><button id="mode-calendar" aria-pressed="true">Месяц</button><button id="mode-table" aria-pressed="false">Список</button></div></div>
+  <section class="page" id="page-calendar" data-calendar-design="calm" tabindex="-1" aria-label="Календарь">
+    <div class="page-heading"><div><p class="eyebrow">Работа и отдых</p><div class="mn-page-title"><h2>Календарь</h2><span class="mn-page-spark" aria-hidden="true">✧</span></div></div><div class="segmented" role="group" aria-label="Вид календаря"><button id="mode-calendar" aria-pressed="true">Месяц</button><button id="mode-table" aria-pressed="false">Список</button></div></div>
+    <div id="calendar-period-slot" class="calendar-period-slot"></div>
     <div id="table-panel" hidden>
+      <div id="table-report-tools" class="table-report-tools"></div>
       <div class="table-tools"><label><span class="sr-only">Фильтр записей</span><select id="table-filter"><option value="relevant">С записями</option><option value="all">Все дни</option><option value="worked">Отработано</option><option value="planned">По плану</option><option value="review">Проверить</option><option value="estimated">Расчёт по офису</option><option value="deleted">Есть удалённые</option></select></label><label><span class="sr-only">Сортировка</span><select id="table-sort"><option value="date-asc">По дате ↑</option><option value="date-desc">По дате ↓</option><option value="hours">Больше часов</option><option value="earnings">Больше начислено</option></select></label><label class="table-search"><span class="sr-only">Поиск по табелю</span><input id="table-search" type="search" placeholder="Найти дату или время" autocomplete="off"></label></div>
       <button id="table-reset" class="text-button" hidden>Сбросить поиск и фильтр</button>
       <div id="table-summary" role="status" aria-live="polite" aria-atomic="true" class="table-summary"></div>
@@ -53,7 +112,7 @@
       <p class="footnote">Нажми на дату для разбора. «—» означает отсутствие подтверждённых данных, а не нулевое время.</p>
     </div>
     <div id="calendar-panel"><div class="batch-toolbar"><button id="bulk-toggle" class="small-switch" aria-pressed="false">Выбрать дни</button><span id="bulk-hint" aria-live="polite">Один график для нескольких дат</span><button id="calendar-export" class="small-switch" type="button" aria-label="Экспортировать плановые смены выбранного месяца в календарь">Экспорт .ics</button></div>
-      <article class="calendar-card"><div class="weekday-grid" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div id="calendar-grid" class="date-grid" role="group" aria-label="Календарь рабочего времени, выбери дату" aria-describedby="calendar-keys"></div><p id="calendar-keys" class="keyboard-hint">Клавиатура: стрелки — по дням, Home/End — по неделе, Page Up/Down — по месяцам. Enter — открыть день.</p><div class="legend" aria-label="Обозначения календаря"><span><i class="legend-dot worked" aria-hidden="true"></i>Отработано</span><span><i class="legend-dot planned" aria-hidden="true"></i>По плану</span><span><i class="legend-dot off" aria-hidden="true"></i>Выходной</span></div></article><section id="bulk-editor" class="bulk-editor" aria-label="Изменение нескольких дней" hidden>
+      <article class="calendar-card"><div class="weekday-grid" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div id="calendar-grid" class="date-grid" role="group" aria-label="Календарь рабочего времени, выбери дату" aria-describedby="calendar-keys"></div><p id="calendar-keys" class="keyboard-hint">Клавиатура: стрелки — по дням, Home/End — по неделе, Page Up/Down — по месяцам. Enter — открыть день.</p><div class="legend" aria-label="Обозначения календаря"><span><i class="legend-dot worked" aria-hidden="true"></i>Факт · ч:мин</span><span><i class="legend-dot planned" aria-hidden="true"></i>План · начало</span><span><i class="legend-dot off" aria-hidden="true"></i>Выходной</span></div><div id="calendar-selection" class="calendar-selection"><button id="calendar-open-selected" type="button"><span class="calendar-selected-copy"><span class="calendar-selected-caption">Выбранный день</span><strong id="calendar-selected-date">—</strong><span id="calendar-selected-status">—</span></span><span class="calendar-selected-arrow" aria-hidden="true">↗</span></button></div><details id="calendar-overview" class="calendar-overview"><summary><span>Итоги месяца</span><span id="calendar-overview-summary"></span></summary><div id="calendar-counts" class="calendar-counts" aria-live="polite"></div></details></article><section id="bulk-editor" class="bulk-editor" aria-label="Изменение нескольких дней" hidden>
         <div class="bulk-heading"><h3 id="bulk-count" aria-live="polite">Выбери даты</h3><button id="bulk-clear" class="text-button" type="button">Сбросить</button></div>
         <p id="bulk-dates" class="bulk-dates"></p>
         <form id="bulk-form"><fieldset id="bulk-fields"><div class="segmented plan-choices bulk-choices" role="group" aria-label="План выбранных дней"><button type="button" id="bulk-shift" aria-pressed="true">Рабочий</button><button type="button" id="bulk-off" aria-pressed="false">Выходной</button><button type="button" id="bulk-unset" aria-pressed="false">Не задан</button></div>
@@ -62,40 +121,67 @@
           <p id="bulk-preview" class="plan-preview"></p><p class="plan-note" id="bulk-note">Меняется только план. Перед сохранением покажем все выбранные даты.</p><p id="bulk-error" class="plan-error" role="alert"></p>
           <div class="bulk-actions"><button id="bulk-submit" type="submit" class="main-action" disabled>Проверить в чате →</button><button id="bulk-cancel" type="button" class="secondary-action">Отмена</button></div></fieldset><button type="button" class="small-switch inline-write-retry" id="bulk-retry" hidden>Проверить сохранение</button>
         </form>
-      </section><div id="calendar-counts" class="calendar-counts" aria-live="polite"></div><p class="footnote">Нажми дату, чтобы изменить график или посмотреть смену. Пустой день — план не задан.</p></div>
+      </section></div>
   </section>
   <section class="page" id="page-salary" tabindex="-1" aria-label="Деньги">
-    <div class="page-heading"><div><p class="eyebrow">Без догадок</p><h2>Деньги</h2></div><span id="salary-month" class="muted"></span></div><p id="money-privacy-tip" class="money-privacy-tip">Суммы скрыты. Нажми на глаз, чтобы посмотреть их. Время автоскрытия настраивается в разделе «Ещё».</p>
-    <div class="salary-top"><article class="salary-hero"><span class="muted">Начислено с корректировками</span><strong id="salary-total">—</strong><span class="subline" id="salary-hours">—</span><div class="salary-stats"><div><span>За часы</span><strong id="salary-base">—</strong></div><div><span>Корректировки</span><strong id="salary-extra">—</strong></div></div></article><article class="received-card"><div><span>Получено</span><p>Внесённые поступления</p></div><strong id="salary-received">—</strong></article></div>
-    <section class="cashflow-card" aria-label="Сверка начислений и поступлений"><div class="cashflow-main"><div><span class="eyebrow">Сверка месяца</span><h3 id="salary-balance-label">Ещё не получено</h3><strong id="salary-balance">—</strong></div></div><div id="cashflow-progress-track" class="cashflow-track" role="progressbar" aria-label="Доля полученного от начисленного" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="cashflow-progress-fill"></span></div><div class="cashflow-meta"><span id="cashflow-progress-label">—</span><span id="cashflow-earned-label">—</span></div><p id="cashflow-note" class="footnote">Разница между начислением и поступлениями за выбранный месяц.</p></section>
-    <section class="payment-history-card" aria-label="История выплат"><div class="section-heading"><div><h2>История выплат</h2><p class="muted">Поступления по всем рабочим месяцам</p></div><button id="payment-history-load" class="small-switch" type="button" disabled>Загрузить историю</button></div><p id="payment-history-note" class="plan-note" role="status" aria-live="polite" aria-atomic="true">История выплат скрыта. Покажи суммы, чтобы открыть её.</p><div id="payment-history-filters" class="payment-history-filters" hidden><label>Поиск<input id="payment-history-search" type="search" placeholder="Дата или комментарий" autocomplete="off"></label><label>Рабочий месяц<select id="payment-history-month"><option value="all">Все месяцы</option></select></label><label>Часть месяца<select id="payment-history-period"><option value="all">Любая</option><option value="1">1–15 число</option><option value="2">16–конец</option></select></label><button id="payment-history-reset" class="text-button" type="button" hidden>Сбросить фильтры</button></div><div id="payment-history-list" class="payment-history-list" hidden></div></section>
-    <div class="context-actions" aria-label="Основные финансовые действия"><button class="secondary-action" data-chat="payment">Записать поступление</button><button class="secondary-action" data-chat="reports">Скачать Excel / PDF</button></div>
-    <details class="money-extra" id="salary-more-actions">
-      <summary>Премии и исправления</summary>
-      <div class="context-actions"><button class="small-switch" data-workspace="adjustment">+ Премия / удержание</button><button class="text-button" data-workspace="money">Все записи и исправления</button></div>
-    </details>
-    <div class="section-heading"><h2>Две части месяца</h2><span>За часы</span></div><div id="salary-periods" class="metrics"></div>
-    <div class="salary-grid"><section class="chart-section"><div class="section-heading"><h2>Динамика</h2><div class="segmented" aria-label="Вид графика"><button id="chart-money" aria-pressed="true" aria-label="График начислений">Рубли</button><button id="chart-hours" aria-pressed="false">Часы</button></div></div>
-    <article class="chart-card"><div id="income-chart" class="income-chart" role="img" aria-label="Динамика выбранного месяца"></div><p id="chart-note" class="footnote">Нажми на точку, чтобы открыть день.</p></article></section><section class="breakdown-section">
-    <details class="disclosure" id="salary-breakdown"><summary>Из чего складывается сумма</summary><article class="details-card"><div id="rate-breakdown"></div><div class="detail-line"><span>Премии и доплаты</span><strong id="salary-bonuses">—</strong></div><div class="detail-line"><span>Возмещения</span><strong id="salary-reimbursements">—</strong></div><div class="detail-line"><span>Удержания</span><strong id="salary-deductions">—</strong></div></article></details>
-
-    <article class="forecast-card" id="forecast-card"><span class="eyebrow">Прогноз / не начислено</span><strong id="forecast-money">—</strong><p id="forecast-note"></p></article>
-    </section></div>
-<section class="annual-section" aria-label="Аналитика за год">
-      <div class="section-heading"><h2>Год в цифрах</h2><button id="annual-toggle" class="small-switch" aria-expanded="false">Открыть год</button></div>
-      <div id="annual-panel" hidden><p id="annual-status" class="footnote" role="status"></p><div id="annual-metrics" class="metrics"></div><article class="chart-card annual-finance-card"><div id="annual-finance-chart" class="income-chart" role="img" aria-label="Сравнение начислений и поступлений по месяцам года" hidden></div><p id="annual-finance-note" class="footnote">Покажи суммы, чтобы увидеть годовую динамику.</p></article><div id="annual-months" class="annual-months"></div><p class="footnote">Только закрытые смены. Нажми месяц, чтобы открыть его расчёт. Годовой PDF доступен в «Деньги» → «Скачать Excel / PDF».</p></div>
+    <div class="page-heading money-page-heading"><div><div class="mn-page-title"><h2>Деньги</h2><span class="mn-page-spark" aria-hidden="true">✧</span></div></div><span id="salary-month" class="sr-only"></span></div>
+    <div id="salary-period-slot" class="salary-period-slot"></div>
+    <p id="money-privacy-tip" class="money-privacy-tip">Суммы скрыты. Нажми на глаз, чтобы показать.</p>
+    <section class="money-balance-card" aria-label="Начисления и поступления за выбранный месяц">
+      <div class="money-balance-header"><span class="money-kicker">Баланс месяца</span><span class="money-card-note">Твой результат</span></div>
+      <div class="salary-top">
+        <article class="salary-hero"><span class="muted">Начислено</span><strong id="salary-total">—</strong><span class="subline" id="salary-hours">—</span></article>
+        <article class="received-card"><div><span>Получено</span><p class="sr-only">Внесённые поступления</p></div><strong id="salary-received">—</strong></article>
+        <div class="cashflow-main"><h3 id="salary-balance-label">Разница</h3><strong id="salary-balance">—</strong></div>
+      </div>
+      <section class="cashflow-card" aria-label="Соотношение поступлений и начислений"><div id="cashflow-progress-track" class="cashflow-track" role="progressbar" aria-label="Доля полученного от начисленного" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Суммы скрыты"><span id="cashflow-progress-fill"></span></div><div class="cashflow-meta"><span id="cashflow-progress-label">Суммы скрыты</span><span id="cashflow-earned-label" class="sr-only">—</span></div></section>
+      <div class="context-actions salary-primary-actions" aria-label="Основное финансовое действие"><button class="main-action" id="salary-add-payment" data-chat="payment">Записать поступление</button></div>
     </section>
-    <details class="weekly-details disclosure"><summary>Часы по неделям</summary><div id="weekly-chart" class="bar-chart" role="img" aria-label="Отработанные часы по неделям"></div></details>
-    <p class="footnote">Расчёт не заменяет ведомость работодателя. Налоги и задолженность автоматически не вычисляются.</p>
+    <section class="chart-section money-chart-section" aria-label="Динамика рабочего времени и начислений"><div class="section-heading"><h3>Динамика месяца</h3><div class="segmented" aria-label="Вид графика"><button id="chart-money" aria-pressed="true" aria-label="График начислений">Рубли</button><button id="chart-hours" aria-pressed="false">Часы</button></div></div>
+      <article class="chart-card"><div id="income-chart" class="income-chart" role="img" aria-label="Динамика выбранного месяца"></div><details class="money-chart-help"><summary>Как читать график</summary><p id="chart-note" class="footnote">Нажми на точку, чтобы открыть день.</p></details></article>
+    </section>
+    <div class="money-detail-stack">
+      <details id="salary-history-details" class="money-detail">
+        <summary><span class="money-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><path d="M4 7V3m0 4h4M4 7a9 9 0 1 1-1 8m9-9v6l4 2"/></svg></span><span><strong>История выплат</strong><small>Поступления и поиск</small></span></summary>
+        <section class="payment-history-card" aria-label="История выплат"><div class="section-heading"><div><h3 class="sr-only">Поступления</h3><p class="muted">По всем рабочим месяцам</p></div><button id="payment-history-load" class="small-switch" type="button" disabled>Загрузить историю</button></div><p id="payment-history-note" class="plan-note" role="status" aria-live="polite" aria-atomic="true">История выплат скрыта. Покажи суммы, чтобы открыть её.</p><div id="payment-history-filters" class="payment-history-filters" hidden><label>Поиск<input id="payment-history-search" type="search" placeholder="Дата или комментарий" autocomplete="off"></label><label>Рабочий месяц<select id="payment-history-month"><option value="all">Все месяцы</option></select></label><label>Часть месяца<select id="payment-history-period"><option value="all">Любая</option><option value="1">1–15 число</option><option value="2">16–конец</option></select></label><button id="payment-history-reset" class="text-button" type="button" hidden>Сбросить фильтры</button></div><div id="payment-history-list" class="payment-history-list" hidden></div></section>
+      </details>
+      <details class="disclosure money-detail" id="salary-breakdown">
+        <summary><span class="money-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></span><span><strong>Расчёт и план</strong><small>Ставки, две части месяца, прогноз</small></span></summary>
+        <div class="money-detail-body">
+          <div class="salary-stats"><div><span>За рабочие часы</span><strong id="salary-base">—</strong></div><div><span>Корректировки</span><strong id="salary-extra">—</strong></div></div>
+          <article class="details-card"><div id="rate-breakdown"></div><div class="detail-line"><span>Премии и доплаты</span><strong id="salary-bonuses">—</strong></div><div class="detail-line"><span>Возмещения</span><strong id="salary-reimbursements">—</strong></div><div class="detail-line"><span>Удержания</span><strong id="salary-deductions">—</strong></div></article>
+          <div class="section-heading"><h3>Две части месяца</h3></div><div id="salary-periods" class="metrics"></div>
+          <article class="forecast-card" id="forecast-card"><span class="eyebrow">Будущий план · не начислено</span><strong id="forecast-money">—</strong><p id="forecast-note"></p></article>
+          <details class="weekly-details disclosure"><summary>Часы по неделям</summary><div id="weekly-chart" class="bar-chart" role="img" aria-label="Отработанные часы по неделям"></div></details>
+          <p id="cashflow-note" class="footnote">Разница между начислениями и поступлениями за выбранный месяц.</p><p class="footnote money-calculation-note">Расчёт не заменяет ведомость работодателя. Налоги и задолженность автоматически не вычисляются.</p>
+        </div>
+      </details>
+      <details class="money-extra money-detail" id="salary-more-actions">
+        <summary><span class="money-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z"/><path d="M14 3v6h6M8 14h8M8 17h5"/></svg></span><span><strong>Действия и отчёты</strong><small>Премии, исправления, выгрузка</small></span></summary>
+        <div class="context-actions money-action-grid"><button class="small-switch" data-workspace="adjustment">Премия / удержание</button><button class="small-switch" data-workspace="money">Записи и исправления</button><button class="small-switch" data-chat="reports">Скачать отчёт</button><button class="text-button" data-workspace="settings">Ставка и перерыв</button></div>
+      </details>
+      <details id="salary-analytics-details" class="money-detail">
+        <summary><span class="money-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><path d="M4 20h16M6 16v-4m6 4V5m6 11V9"/></svg></span><span><strong>Годовая динамика</strong><small>Месяцы и итоги года</small></span></summary>
+        <section class="annual-section" aria-label="Аналитика за год">
+          <div class="section-heading"><h3 class="sr-only">Год в цифрах</h3><button id="annual-toggle" class="small-switch" aria-expanded="false">Открыть год</button></div>
+          <div id="annual-panel" hidden><p id="annual-status" class="footnote" role="status"></p><div id="annual-metrics" class="metrics"></div><article class="chart-card annual-finance-card"><div id="annual-finance-chart" class="income-chart" role="img" aria-label="Сравнение начислений и поступлений по месяцам года" hidden></div><p id="annual-finance-note" class="footnote">Покажи суммы, чтобы увидеть годовую динамику.</p></article><div id="annual-months" class="annual-months"></div><p class="footnote">Только закрытые смены. Нажми месяц, чтобы открыть его расчёт. Годовой PDF доступен в отчётах.</p></div>
+        </section>
+      </details>
+    </div>
   </section>
-  <section class="page" id="page-review" tabindex="-1" aria-label="Проверка и настройки">
-    <div class="page-heading"><div><p class="eyebrow">Всё под рукой</p><h2>Ещё</h2></div></div>
+  <section class="page" id="page-review" tabindex="-1" aria-label="Настройки и инструменты">
+<div class="page-heading"><div><p class="eyebrow">Под твой ритм</p><div class="mn-page-title"><h2>Ещё</h2><span class="mn-page-spark" aria-hidden="true">✧</span></div></div></div>
+<article class="more-atmosphere" aria-label="Атмосфера всего приложения">
+      <div class="more-atmosphere-art" aria-hidden="true"></div><div class="more-atmosphere-heading"><div><p class="eyebrow">Цвет твоего дня</p><h3>Атмосфера</h3></div><span id="more-scene-status" class="scene-status" role="status"></span></div>
+      <div class="more-scene-options" role="group" aria-label="Выбор атмосферы"><button type="button" data-home-scene="forest" aria-pressed="false"><span class="mini-scene scene-swatch-forest" aria-hidden="true"></span><span>Лес</span></button><button type="button" data-home-scene="dusk" aria-pressed="false"><span class="mini-scene scene-swatch-dusk" aria-hidden="true"></span><span>Сумерки</span></button><button type="button" data-home-scene="night" aria-pressed="false"><span class="mini-scene scene-swatch-night" aria-hidden="true"></span><span>Ночь</span></button></div>
+      <button type="button" class="more-scene-auto" data-home-scene="auto" aria-pressed="true">По времени дня</button>
+    </article>
     <article class="details-card report-help action-hub">
-      <div class="action-hub-heading"><div><p class="eyebrow">Быстрый доступ</p><h3>Что сделать?</h3></div><span class="action-hub-mark" aria-hidden="true">✦</span></div>
+      <div class="action-hub-heading"><div><h3>Инструменты</h3></div><span class="action-hub-mark" aria-hidden="true">✦</span></div>
       <div class="quick-grid primary-actions">
-        <button class="small-switch" data-chat="payment">+ Поступление</button>
-        <button class="small-switch" data-chat="reports">Отчёт</button>
-        <button class="small-switch" data-nav="calendar" data-mode="table">Исправить смену</button>
+        <button class="small-switch" data-chat="payment"><span class="tool-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M3 11h18M12 7v8m-4-4h8"/></svg></span><span>Поступление</span></button>
+        <button class="small-switch" data-chat="reports"><span class="tool-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v6h5M9 17v-3m4 3v-6m4 6v-4"/></svg></span><span>Отчёт</span></button>
+        <button class="small-switch" data-nav="calendar" data-mode="table"><span class="tool-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 5h14v14H5zM8 9h8M8 13h4"/><path d="m14 16 4-4 2 2-4 4-3 1z"/></svg></span><span>Исправить смену</span></button>
       </div>
       <details class="toolkit-details" id="more-tools">
         <summary>Все инструменты <span class="muted">· график, ставки, история</span></summary>
@@ -108,10 +194,8 @@
         <button id="return-chat" class="text-button">Открыть чат-бот →</button>
       </details>
     </article>
-    <div class="section-heading"><h3>Проверка записей</h3></div>
-    <article class="review-card"><div id="issue-list" class="stack"></div></article>
-    <div class="section-heading"><h3>Оформление</h3></div>
-    <div class="settings-list reading-settings">
+<div class="more-settings-grid">
+<details class="more-section" id="more-appearance"><summary><span class="settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="ui-icon"><path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-3.7 1.4 1.4 0 0 1 .7-2.6H17A4 4 0 0 0 21 11a9 9 0 0 0-9-8Z"/><path d="M7.5 10h.1M10 6.7h.1M15 7.2h.1M17.6 10.3h.1"/></svg></span><span class="more-section-copy"><strong>Экран и оформление</strong><small>Тема, текст и эффекты</small></span><span class="disclosure-symbol" aria-hidden="true">+</span></summary><div class="more-section-body">    <div class="settings-list reading-settings">
       <div class="settings-row"><div><strong>Тема</strong><small>Светлая или тёмная</small></div><button class="small-switch" id="theme-row-switch">Изменить</button></div>
       <div class="settings-row"><div><strong>Крупный текст</strong><small>Удобнее читать и нажимать</small></div><button class="small-switch" id="text-size-switch" aria-pressed="false">Включить</button></div>
       <details class="settings-extra" id="time-settings">
@@ -119,51 +203,53 @@
         <div class="settings-row"><label for="long-shift-threshold"><strong>Напомнить о длительной смене</strong><small>Без автоматического завершения</small></label><select id="long-shift-threshold" aria-label="Показывать предупреждение после"><option value="0">Выключено</option><option value="10">10 часов</option><option value="12">12 часов</option><option value="14">14 часов</option><option value="16">16 часов</option><option value="20">20 часов</option></select></div>
       </details>
     </div>
-    <div class="section-heading"><h3>Приватность и сессия</h3></div>
-    <div class="settings-list privacy-settings">
+<div class="settings-row"><div><strong>Мягкие эффекты</strong><small>Свечение и отклик кнопок</small></div><button id="more-motion-toggle" class="small-switch" type="button" aria-pressed="true">Эффекты включены</button></div></div></details>
+<details class="more-section" id="more-security"><summary><span class="settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="ui-icon"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8.5 12 2.5 2.5 5-5"/></svg></span><span class="more-section-copy"><strong>Защита</strong><small>PIN, биометрия и скрытие сумм</small></span><span class="disclosure-symbol" aria-hidden="true">+</span></summary><div class="more-section-body">    <div class="settings-list privacy-settings">
       <div class="settings-row"><label for="money-privacy-timeout"><strong>Автоскрытие сумм</strong><small>Сколько показывать деньги без действий</small></label><select id="money-privacy-timeout"><option value="15">15 секунд</option><option value="30" selected>30 секунд</option><option value="60">1 минута</option><option value="120">2 минуты</option><option value="300">5 минут</option><option value="0">Только при сворачивании</option></select></div>
       <div class="settings-row"><label for="session-lock-timeout"><strong>Блокировка кабинета</strong><small>Экранная пауза после бездействия</small></label><select id="session-lock-timeout"><option value="0">Выключена</option><option value="1">1 минута</option><option value="3">3 минуты</option><option value="5" selected>5 минут</option><option value="10">10 минут</option><option value="30">30 минут</option></select></div>
     </div>
     <p class="footnote privacy-limit-note">При сворачивании Telegram суммы скрываются сразу. Экранная блокировка требует нажать «Продолжить», но не заменяет PIN-код телефона или пароль Telegram.</p>
-    <div class="section-heading"><h3>PIN и биометрия</h3></div>
+    <h3 class="settings-subheading">PIN и биометрия</h3>
     <div class="settings-list account-security-settings">
       <div class="settings-row"><div><strong>Дополнительная защита кабинета</strong><small id="account-security-status" role="status">Проверяем доступность…</small></div><span id="account-security-mode" class="status-value">Не настроено</span></div>
       <div class="security-panel" id="pin-setup-panel" hidden>
-        <p class="plan-note">Установи шестизначный PIN. Он проверяется сервером, а не хранится в браузере. PIN можно будет заменить или отключить.</p>
-        <form id="pin-setup-form">
-          <label for="pin-setup-code">Новый PIN (6 цифр)</label><input id="pin-setup-code" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
-          <label for="pin-setup-confirm">Повтори PIN</label><input id="pin-setup-confirm" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+        <details id="pin-setup-disclosure">
+          <summary><span>Настроить дополнительный PIN<small>Четыре цифры · серверная проверка · код восстановления</small></span></summary>
+          <div class="pin-setup-body">
+            <p class="plan-note">PIN защищает кабинет после блокировки. После трёх ошибок действует защита от перебора.</p>
+<form id="pin-setup-form">
+          <div class="pin-pair">
+            <div class="pin-field"><label for="pin-setup-code">Новый PIN</label><input id="pin-setup-code" class="pin-code-field" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" minlength="4" maxlength="4" aria-describedby="pin-setup-help" required></div>
+            <div class="pin-field"><label for="pin-setup-confirm">Повтори PIN</label><input id="pin-setup-confirm" class="pin-code-field" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" minlength="4" maxlength="4" required></div>
+          </div>
+          <p class="pin-entry-help" id="pin-setup-help">Четыре разные цифры; не используй 1234 и простые комбинации.</p>
           <button type="submit" class="main-action">Включить PIN</button>
-        </form>
+        </form> 
+          </div>
+        </details>
       </div>
       <div class="security-panel" id="pin-manage-panel" hidden>
         <div class="security-actions"><button id="security-lock-now" type="button" class="small-switch">Заблокировать сейчас</button><button id="security-biometric-enable" type="button" class="small-switch">Подключить биометрию</button></div>
         <p id="security-biometric-status" class="plan-note">Биометрия доступна внутри поддерживаемого Telegram.</p>
         <details class="settings-extra" id="pin-change-details"><summary>Сменить PIN</summary>
           <form id="pin-change-form" class="security-form">
-            <label for="pin-change-old">Текущий PIN или резервный код</label><input id="pin-change-old" type="password" autocomplete="off" minlength="6" maxlength="32" required>
-            <label for="pin-change-new">Новый PIN</label><input id="pin-change-new" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="6" required>
-            <label for="pin-change-confirm">Повтори новый PIN</label><input id="pin-change-confirm" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="6" required>
+            <label for="pin-change-old">Текущий PIN или резервный код</label><input id="pin-change-old" type="password" autocomplete="off" minlength="4" maxlength="32" required>
+            <label for="pin-change-new">Новый PIN · 4 цифры</label><input id="pin-change-new" class="pin-code-field" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" minlength="4" maxlength="4" required>
+            <label for="pin-change-confirm">Повтори новый PIN</label><input id="pin-change-confirm" class="pin-code-field" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" minlength="4" maxlength="4" required>
             <button type="submit" class="secondary-action">Изменить PIN</button>
           </form>
         </details>
         <details class="settings-extra" id="pin-disable-details"><summary>Отключить дополнительную защиту</summary>
           <form id="pin-disable-form" class="security-form">
-            <label for="pin-disable-code">Текущий PIN или резервный код</label><input id="pin-disable-code" type="password" autocomplete="off" minlength="6" maxlength="32" required>
+            <label for="pin-disable-code">Текущий PIN или резервный код</label><input id="pin-disable-code" type="password" autocomplete="off" minlength="4" maxlength="32" required>
             <button type="submit" class="secondary-action">Отключить PIN и биометрию</button>
           </form>
         </details>
       </div>
-      <div class="security-recovery" id="pin-recovery-card" hidden role="region" aria-label="Резервный код восстановления">
-        <strong>Сохрани код восстановления</strong>
-        <p>Код показан только сейчас. При потере PIN он понадобится для доступа. Не отправляй его в чат.</p>
-        <code id="pin-recovery-code"></code>
-        <div class="security-actions"><button type="button" id="pin-copy-recovery" class="small-switch">Скопировать</button><button type="button" id="pin-recovery-saved" class="secondary-action">Я сохранил</button></div>
-      </div>
       <p class="plan-note security-feedback" id="account-security-feedback" role="status" aria-live="polite"></p>
     </div>
-    <div class="section-heading"><h3>Приватность движением</h3></div>
-    <div class="settings-list phone-gesture-settings">
+</div></details>
+<details class="more-section" id="more-gestures"><summary><span class="settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="ui-icon"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M11 17h2M3 9v6m18-6v6"/></svg></span><span class="more-section-copy"><strong>Жесты телефона</strong><small>Переворот и тактильный отклик</small></span><span class="disclosure-symbol" aria-hidden="true">+</span></summary><div class="more-section-body">    <div class="settings-list phone-gesture-settings">
       <div class="settings-row phone-auto-row">
         <label for="phone-auto-visibility"><strong>Скрытие сумм переворотом</strong><small>Вниз и обратно вверх — скрыть суммы. Повтори такой же переворот — показать.</small><small class="sensor-caption" id="phone-motion-status" role="status">Автоматический режим выключен</small></label>
         <input id="phone-auto-visibility" type="checkbox" aria-describedby="phone-motion-status">
@@ -178,23 +264,47 @@
         <p class="footnote privacy-limit-note">Жесты обрабатываются локально. Для iOS системный запрос разрешения датчика может появиться один раз. Если браузер не передаёт данные движения, обычное автоскрытие остаётся доступным. Alt+Shift+H скрывает суммы.</p>
       </details>
     </div>
+</div></details>
+<details class="more-section" id="more-records"><summary><span class="settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="ui-icon"><path d="M9 5h10v16H5V5h2m2-2h6v4H9V3Z"/><path d="m8 13 2 2 5-5"/></svg></span><span class="more-section-copy"><strong>Проверка записей</strong><small id="more-records-status">Проверяем отметки…</small></span><span class="disclosure-symbol" aria-hidden="true">+</span></summary><div class="more-section-body"><article class="review-card"><div id="issue-list" class="stack"></div></article></div></details>
+</div>
+      <div class="security-recovery" id="pin-recovery-card" hidden role="region" aria-label="Резервный код восстановления">
+        <strong>Сохрани код восстановления</strong>
+        <p>Код показан только сейчас. При потере PIN он понадобится для доступа. Не отправляй его в чат.</p>
+        <code id="pin-recovery-code"></code>
+        <div class="security-actions"><button type="button" id="pin-copy-recovery" class="small-switch">Скопировать</button><button type="button" id="pin-recovery-saved" class="secondary-action">Я сохранил</button></div>
+      </div>
     <div class="settings-list sync-card"><div class="settings-row"><div><strong>Актуальность данных</strong><small id="sync-status" role="status">Загрузка…</small></div><button class="small-switch" id="manual-refresh">Обновить</button></div></div>
     <div id="pending-drafts" class="drafts" hidden></div>
-    <p class="footnote">На устройстве сохраняются настройки вида и черновик без сети. История смен загружается с сервера.</p>
   </section>
-  <nav class="bottom-nav" aria-label="Разделы"><button data-nav="home" class="nav-item active" aria-current="page"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span class="nav-label">Сегодня</span></button><button data-nav="calendar" class="nav-item"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 11h18M8 15h1M15 15h1M8 18h1"/></svg><span class="nav-label">Календарь</span></button><button data-nav="salary" class="nav-item"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 10h18m-6 5h3"/></svg><span class="nav-label">Деньги</span></button><button data-nav="review" class="nav-item"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg><span class="nav-label">Ещё</span></button></nav>
+  <div class="mn-dock-underlay" aria-hidden="true"></div>
+  <nav class="bottom-nav" aria-label="Разделы"><button data-nav="home" class="nav-item active" aria-current="page"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false" ><path d="M2 5q10 3 20 0M3 9h18M6 9v12m12-12v12M4 14h16m-8-5v5"/></svg><span class="nav-label">Сегодня</span></button><button data-nav="calendar" class="nav-item"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false" ><rect x="3" y="5" width="17" height="16" rx="3"/><path d="M7 3v4m9-4v4M3 10h17m-11 5h4m-2-2v4"/><path d="M17 20q4-1 5-6-5 0-5 6Zm0 0-2 2" class="mn-leaf"/></svg><span class="nav-label">Календарь</span></button><button data-nav="salary" class="nav-item"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false" ><path d="M4 8h15a2 2 0 0 1 2 2v9H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Zm0 0 11-4 3 4m3 5h-5v3h5"/><path d="M17 20q4-1 5-6-5 0-5 6Zm0 0-2 2" class="mn-leaf"/></svg><span class="nav-label">Деньги</span></button><button data-nav="review" class="nav-item"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false" ><path d="M3 6h18M3 12h18M3 18h14"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/><path d="M17 20q4-1 5-6-5 0-5 6Zm0 0-2 2" class="mn-leaf"/></svg><span class="nav-label">Ещё</span></button></nav>
+  <div class="mn-footer" aria-hidden="true">MONONOKE</div>
 </main>
-<div id="day-sheet" class="day-backdrop" hidden><section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="day-heading"><div class="day-sheet-header"><div><p class="eyebrow">Разбор дня</p><h2 id="day-heading" tabindex="-1">Дата</h2></div><div class="sheet-header-tools"><button class="circle-button privacy-toggle" data-money-toggle type="button" aria-pressed="false" aria-label="Показать суммы" title="Показать суммы"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><path d="M2 12s3.7-6 10-6 10 6 10 6-3.7 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3 21 21"/></svg></button><button id="day-close" class="circle-button" aria-label="Закрыть день">×</button></div></div><p id="day-privacy-lock" class="privacy-lock-note" hidden>Подробности временно закрыты. Нажми на глаз, чтобы продолжить редактирование.</p><article id="day-details" class="day-content"></article></section></div>
-<div id="workspace-sheet" class="day-backdrop" hidden><section class="day-sheet workspace-panel" role="dialog" aria-modal="true" aria-labelledby="workspace-heading"><div class="day-sheet-header"><div><p class="eyebrow" id="workspace-context">Мои смены</p><h2 id="workspace-heading" tabindex="-1">Действия</h2></div><div class="sheet-header-tools"><button class="circle-button privacy-toggle" data-money-toggle type="button" aria-pressed="false" aria-label="Показать суммы" title="Показать суммы"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><path d="M2 12s3.7-6 10-6 10 6 10 6-3.7 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3 21 21"/></svg></button><button id="workspace-close" class="circle-button" aria-label="Закрыть форму">×</button></div></div><p id="workspace-privacy-lock" class="privacy-lock-note" hidden>Денежная форма временно закрыта. Нажми на глаз, чтобы продолжить.</p><nav id="workspace-nav" class="workspace-nav" aria-label="Действия кабинета"><button type="button" data-section="money">Деньги</button><button type="button" data-section="plan">График</button><button type="button" data-section="reports">Отчёты</button><button type="button" data-section="settings">Настройки</button></nav><div class="workspace-scroll"><button id="workspace-back" class="text-button" type="button" hidden>‹ Назад к разделу</button><div id="workspace-content"></div><p id="workspace-error" class="plan-error" role="alert"></p><button id="workspace-retry" class="secondary-action" hidden>Проверить сохранение</button><button id="workspace-refresh" class="text-button">Обновить данные раздела</button></div></section></div>
+  <div id="mn-schedule-scrim" class="mn-sheet-scrim" data-phase="closed" aria-hidden="true"></div>
+  <section id="mn-schedule-content" class="mn-top-sheet" role="dialog" aria-modal="true" aria-labelledby="mn-schedule-heading" data-open="false" data-phase="closed" aria-hidden="true" inert>
+    <div class="mn-top-sheet-inner">
+      <header id="mn-schedule-drag-head" class="mn-top-sheet-head">
+        <div class="mn-top-sheet-caption"><span class="eyebrow">Ритм · MONONOKE</span><h2 id="mn-schedule-heading">Расписание</h2><p id="mn-sheet-summary" class="muted"></p></div>
+        <button id="mn-schedule-back" class="circle-button mn-sheet-back" type="button" aria-label="Закрыть расписание"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><path d="m6 15 6-6 6 6"/></svg></button>
+      </header>
+      <div class="mn-top-sheet-toolbar"><h3>Ближайшие дни</h3><button class="text-button" type="button" data-nav="calendar">Календарь ›</button></div>
+      <div id="agenda-days" class="agenda-days" aria-label="Плановые смены"></div>
+      <p class="mn-top-sheet-note">Нажми дату, чтобы открыть день.</p>
+    </div>
+    <button id="mn-schedule-close" class="mn-top-sheet-handle" type="button" aria-label="Свернуть расписание"><span class="mn-top-sheet-grip" aria-hidden="true"></span><span>Свайп вверх · свернуть</span></button>
+  </section>
+  
+<div id="day-sheet" class="day-backdrop" data-day-design="focused" hidden><section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="day-heading"><div class="day-sheet-header"><div class="day-title-wrap"><p class="eyebrow">Разбор дня</p><div class="day-date-navigation"><button id="day-prev" class="day-date-arrow" type="button" aria-label="Предыдущий день">‹</button><h2 id="day-heading" tabindex="-1">Дата</h2><button id="day-next" class="day-date-arrow" type="button" aria-label="Следующий день">›</button></div></div><div class="sheet-header-tools"><button class="circle-button privacy-toggle" data-money-toggle type="button" aria-pressed="false" aria-label="Показать суммы" title="Показать суммы"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><path d="M2 12s3.7-6 10-6 10 6 10 6-3.7 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3 21 21"/></svg></button><button id="day-close" class="circle-button" aria-label="Закрыть день">×</button></div></div><p id="day-privacy-lock" class="privacy-lock-note" hidden>Подробности временно закрыты. Нажми на глаз, чтобы продолжить редактирование.</p><article id="day-details" class="day-content"></article></section></div>
+<div id="workspace-sheet" class="day-backdrop" hidden><section class="day-sheet workspace-panel" role="dialog" aria-modal="true" aria-labelledby="workspace-heading"><div class="day-sheet-header"><div><div class="workspace-heading-context"><button id="workspace-back" class="text-button" type="button" hidden>‹ Назад к разделу</button><p class="eyebrow" id="workspace-context">Ритм</p></div><h2 id="workspace-heading" tabindex="-1">Действия</h2></div><div class="sheet-header-tools"><button class="circle-button privacy-toggle" data-money-toggle type="button" aria-pressed="false" aria-label="Показать суммы" title="Показать суммы"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><path d="M2 12s3.7-6 10-6 10 6 10 6-3.7 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3 21 21"/></svg></button><button id="workspace-close" class="circle-button" aria-label="Закрыть форму">×</button></div></div><p id="workspace-privacy-lock" class="privacy-lock-note" hidden>Денежная форма временно закрыта. Нажми на глаз, чтобы продолжить.</p><nav id="workspace-nav" class="workspace-nav" aria-label="Действия кабинета"><button type="button" data-section="money">Деньги</button><button type="button" data-section="plan">График</button><button type="button" data-section="reports">Отчёты</button><button type="button" data-section="settings">Настройки</button></nav><div class="workspace-scroll"><div id="workspace-content"></div><p id="workspace-error" class="plan-error" role="alert"></p><button id="workspace-retry" class="secondary-action" hidden>Проверить сохранение</button><button id="workspace-refresh" class="text-button">Обновить данные раздела</button></div></section></div>
 <div id="session-lock" class="session-lock" hidden role="dialog" aria-modal="true" aria-labelledby="session-lock-heading"><section class="session-lock-card"><div class="session-lock-symbol" aria-hidden="true">⌑</div><p class="eyebrow">Сессия приостановлена</p><h2 id="session-lock-heading">Кабинет заблокирован</h2><p id="session-lock-reason">Кабинет приостановлен после отсутствия активности.</p><p id="session-lock-help">Денежные суммы останутся скрытыми. Чтобы продолжить, нажми кнопку ниже.</p>
 <button id="session-unlock" class="main-action" type="button">Продолжить работу</button>
 <form id="pin-unlock-form" class="security-form" hidden>
-  <label for="pin-unlock-code">Шестизначный PIN</label><input id="pin-unlock-code" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{6}" maxlength="6" required>
-  <button type="submit" class="main-action">Разблокировать</button>
+  <label for="pin-unlock-code">PIN · четыре цифры</label><input id="pin-unlock-code" class="pin-code-field" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" minlength="4" maxlength="4" aria-describedby="pin-entry-hint" required><p id="pin-entry-hint" class="pin-entry-help">Введи четыре цифры — кабинет откроется автоматически.</p>
+  <button type="submit" class="main-action" id="pin-unlock-submit">Разблокировать по PIN</button>
 </form>
-<button id="security-biometric-unlock" class="secondary-action" type="button" hidden>Отпечаток / Face ID</button>
+<button id="security-biometric-unlock" class="secondary-action" type="button" hidden>Разблокировать отпечатком / лицом</button>
 <details id="security-recovery-details" class="security-recovery-details" hidden>
-  <summary>Забыл PIN? Код восстановления</summary>
+  <summary>Забыл PIN? Восстановить доступ</summary>
   <form id="security-recovery-form" class="security-form">
     <label for="security-recovery-input">Резервный код (32 символа)</label><input id="security-recovery-input" type="password" inputmode="text" autocomplete="off" maxlength="32" required>
     <button type="submit" class="secondary-action">Восстановить доступ</button>

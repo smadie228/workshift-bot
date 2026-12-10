@@ -3,7 +3,7 @@ UI does not modify shift times, salaries or office data.
 """
 from datetime import datetime, timedelta
 from html import escape
-from telegram import InlineKeyboardMarkup, InlineKeyboardButton
+from telegram import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 from core import TZ, rate, totals, shifts, paid_hours, read_time, local_day, open_shift, week_totals
 from finance import payment_totals, planned_rates, integrity_summary
 import pro_assistant
@@ -13,8 +13,16 @@ from core import DATA_DIR
 import workflows
 from ledger import month_ledger, parse_month, month_title
 
+RHYTHM_WEB_APP = "https://paytel.verau.ru:8443/mini/"
+
 def kb(rows):
-    return InlineKeyboardMarkup([[InlineKeyboardButton(text,callback_data=data) for text,data in row] for row in rows])
+    # The single fixed URL cannot be controlled by callback data or external input.
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(text, web_app=WebAppInfo(url=RHYTHM_WEB_APP))
+         if data=="webapp:rhythm" else InlineKeyboardButton(text,callback_data=data)
+         for text,data in row]
+        for row in rows
+    ])
 
 def money(value):
     v=float(value)
@@ -40,54 +48,49 @@ def shift_line(s):
     return f"• <b>{stamp}</b> · {started:%H:%M}–{ended:%H:%M} · {duration(paid_hours(s))}{origin}"
 
 def home(db):
+    """The chat is a compact launchpad; detailed money is an explicit choice."""
     month=datetime.now(TZ).strftime("%Y-%m")
     data=month_ledger(db,month)
     total=data["summary"]
-    active=open_shift(db);pause=workflows.break_status(db)
+    active=open_shift(db)
+    pause=workflows.break_status(db)
     risk=workflows.issues(db)
-    status="Смена не начата"
     if active:
         started=read_time(active["start_utc"])
-        status=(f"☕ Перерыв с {read_time(pause['break_started_utc']):%H:%M}"
-                if pause["on_break"] else f"🟢 На работе с {started:%H:%M}")
-        status+=f" · с начала {duration(max(0,(datetime.now(TZ)-started).total_seconds()/3600))}"
-    text=(f"<b>Мои смены</b>\n{status}\n\n"
+        status=("☕ Перерыв" if pause["on_break"] else "🟢 Смена идёт")
+        context=f"С {started:%H:%M} · {duration(max(0,(datetime.now(TZ)-started).total_seconds()/3600))}"
+    else:
+        status="🌙 Сейчас вне смены"
+        context="Отметка прихода — кнопка под сообщением."
+    text=(f"✦ <b>Ритм</b> · <i>MONONOKE</i>\n{status}\n{context}\n\n"
           f"<b>{month_name(month)}</b>\n"
-          f"{duration(total['hours'])} · {total['shifts']} закрытых смен\n"
-          f"За часы <b>{money(total['earned'])}</b>\n\n"
-          "Приход и уход — большая кнопка внизу.\n"
-          "В табеле можно открыть любой день и проверить расчёт.")
-    rows=[]
+          f"{total['shifts']} завершённых смен · {duration(total['hours'])}\n\n"
+          "Календарь, деньги и все инструменты — по кнопкам ниже.")
+    rows=[[("✦ Открыть Ритм","webapp:rhythm")],
+          [("📅 Календарь",f"cal:{month}"),("💳 Доход",f"month:{month}")],
+          [("📋 Табель",f"ledger:{month}:0:all"),("⋯ Действия","ui:more")]]
     if active and pause["on_break"]:
-        rows.append([("▶️ Завершить ранее начатый перерыв","pause:end")])
-    rows.extend([[("📋 Табель",f"ledger:{month}:0:all"),("💰 Деньги",f"month:{month}")],
-                 [("📥 Отчёт за месяц",f"reports:{month}"),("⋯ Ещё","ui:more")]])
-    if risk:rows.append([(f"⚠️ Проверить записи · {len(risk)}","ui:issues")])
+        rows.insert(0,[("▶️ Завершить перерыв","pause:end")])
+    if risk:
+        rows.append([(f"⚠️ Проверить записи · {len(risk)}","ui:issues")])
     return text,kb(rows)
 
 def pay(db,month=None):
     month=month or datetime.now(TZ).strftime("%Y-%m")
-    data=month_ledger(db,month);summary=data["summary"];first,second=data["periods"]
-    text=(f"<b>Деньги · {month_title(month)}</b>\n\n"
+    data=month_ledger(db,month)
+    summary=data["summary"]
+    delta=summary["total"]-summary["received"]
+    text=(f"◇ <b>Доход · {month_title(month)}</b>\n<i>Ритм · MONONOKE</i>\n\n"
           f"Начислено: <b>{money(summary['total'])}</b>\n"
-          f"Получено: <b>{money(summary['received'])}</b>\n\n"
-          f"За часы: {money(summary['earned'])}\n"
-          f"{duration(summary['hours'])} · {summary['shifts']} закрытых смен\n"
-          f"Корректировки: {money(summary['additional']['net_adjustment'])}\n\n"
-          f"<b>За часы по частям месяца</b>\n"
-          f"1–15: {money(first['earnings'])}\n"
-          f"16–конец: {money(second['earnings'])}")
-    future=data['forecast']
-    if future['future_shifts']:
-        text+=(f"\n\nПлан впереди: +{money(future['future_pay'])} · {future['future_shifts']} смен."
-               "\n<i>Это оценка, не начисленные деньги.</i>")
-    text+="\n\n<i>Налоги и задолженность автоматически не рассчитываются.</i>"
+          f"Получено: <b>{money(summary['received'])}</b>\n"
+          f"Разница: <b>{money(delta)}</b>\n\n"
+          "<i>Разница не обязательно является долгом: даты выплат и начислений могут различаться. "
+          "Подробный расчёт — по кнопке ниже.</i>")
     return text,kb([
       [("‹ Месяц",f"month:{_adjacent_month(month,-1)}"),("Месяц ›",f"month:{_adjacent_month(month,1)}")],
-      [("Как рассчитано",f"calc:{month}"),("Табель",f"ledger:{month}:0:all")],
-      [("Записать поступление","fin:new:payment"),("Доплаты","ui:adjustments")],
-      [("📥 Этот месяц",f"file:month:{month}"),("Главная","ui:home")]])
-
+      [("➕ Записать сумму",f"fin:quick:{month}")],
+      [("Как рассчитано",f"calc:{month}"),("📋 Табель",f"ledger:{month}:0:all")],
+      [("📥 Отчёт",f"file:month:{month}"),("🏠 Сегодня","ui:home")]])
 
 def calculation(db,month):
     data=month_ledger(db,month);summary=data['summary'];extra=summary['additional']
@@ -147,15 +150,29 @@ def exports_menu(db):
 
 
 def more(db):
-    return ("<b>Ещё</b>\n\nПланирование, проверка и настройки. Личные смены, офисный табель и поступления сохраняются отдельно."),kb([
-      [("Повторяющийся график","series:home"),("История и отмена","audit:0")],
-      [("Годовая аналитика","year:"+str(datetime.now(TZ).year))],
-      [("🗓 План","ui:plan"),("🏢 Офисный табель","ui:office")],
-      [("💵 Доплаты","ui:adjustments"),("✏️ Исправить время","ui:edit")],
-      [("🕒 Неделя","ui:week"),("⚙️ Настройки","ui:settings")],
-      [("📚 Архив","ui:exports"),("🧭 Подсказки","ui:assistant")],
-      [("Главная","ui:home")]])
+    return ("✦ <b>Ритм · Ещё</b>\n<i>MONONOKE</i>\n\n"
+            "Нужное — в два нажатия. Подробности скрыты, но доступны."),kb([
+      [("🗓 Планирование","ui:planning"),("✏️ Исправления","ui:edit")],
+      [("💵 Доплаты","ui:adjustments"),("🧾 Архив и сверка","ui:records")],
+      [("⚙️ Настройки","ui:settings"),("🧭 Подсказки","ui:assistant")],
+      [("🏠 Сегодня","ui:home")]])
 
+def planning_menu(db):
+    return ("🗓 <b>Планирование</b>\n\n"
+            "График и выходные — отдельно от фактических отметок."),kb([
+      [("📅 Календарь","cal:"+datetime.now(TZ).strftime("%Y-%m"))],
+      [("Повторяющийся график","series:home")],
+      [("Ближайшие смены","ui:plan"),("🕒 Неделя","ui:week")],
+      [("‹ Ещё","ui:more"),("🏠 Сегодня","ui:home")]])
+
+def records_menu(db):
+    return ("🧾 <b>Архив и сверка</b>\n\n"
+            "История, документы и проверки хранятся отдельно от текущей смены."),kb([
+      [("📂 Отчёты","ui:reports"),("📚 Архив","ui:exports")],
+      [("🏢 Офисный табель","ui:office"),("История правок","audit:0")],
+      [("Годовая аналитика","year:"+str(datetime.now(TZ).year))],
+      [("⚠️ Проверить учёт","ui:issues"),("📸 Свидетельства","ui:evidence")],
+      [("‹ Ещё","ui:more"),("🏠 Сегодня","ui:home")]])
 
 def table_view(db,month,page=0,filter_name="all"):
     data=month_ledger(db,month)
@@ -254,7 +271,7 @@ def settings(db):
             "Доступ: только владелец"),kb([
              [("💵 Ставка с завтрашнего дня","fin:new:rate")],
              [("☕ Перерыв для новых смен","fin:new:break")],
-             [("💳 Отметить выплату","fin:new:payment")],
+             [("💳 Записать сумму",f"fin:quick:{datetime.now(TZ):%Y-%m}")],
              [("✏️ Исправить время","ui:edit"),("🩺 Состояние","ui:system")],
              [("🏠 Главная","ui:home")]])
 
@@ -381,7 +398,7 @@ def adjustments_view(db):
       [("💰 Зарплата","ui:pay"),("🏠 Главная","ui:home")]])
 
 
-VIEWS={"more":more,"exports":exports_menu,"home":home,"pay":pay,"shifts":history,"reports":report_menu,
+VIEWS={"more":more,"planning":planning_menu,"records":records_menu,"exports":exports_menu,"home":home,"pay":pay,"shifts":history,"reports":report_menu,
        "plan":plan,"office":office,"sources":sources,"evidence":evidence,
        "settings":settings,"edit":edit,"assistant":assistant,
        "system":system_status,"week":week_card,

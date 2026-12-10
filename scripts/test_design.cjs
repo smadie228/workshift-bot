@@ -3,9 +3,9 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const puppeteer=require(process.env.PUPPETEER_MODULE||'puppeteer');
 const root=path.resolve(__dirname,'..'),out=process.env.DESIGN_OUTPUT||path.join(require('node:os').tmpdir(),'workshift-design-'+process.pid);
 fs.mkdirSync(out,{recursive:true});
-const routes={'/mini/':'index.html','/mini/app.js':'app.js','/mini/app.css':'app.css','/mini/logo.svg':'logo.svg','/mini/telegram-web-app.js':'vendor/telegram-web-app.js','/mini/echarts.min.js':'vendor/echarts.min.js'};
-const server=http.createServer((req,res)=>{const file=routes[new URL(req.url,'http://localhost').pathname];if(!file){res.writeHead(404);return res.end();}
-const mime=file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':file.endsWith('.svg')?'image/svg+xml':'text/html';res.writeHead(200,{'Content-Type':mime+'; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"});res.end(fs.readFileSync(path.join(root,'miniapp',file)));});
+const routes={'/mini/':'index.html','/mini/app.js':'app.js','/mini/app.css':'app.css','/mini/logo.svg':'logo.svg','/mini/telegram-web-app.js':'vendor/telegram-web-app.js','/mini/echarts.min.js':'vendor/echarts.min.js','/mini/rhythm-motion.js':'rhythm-motion.js','/mini/rhythm-motion.css':'rhythm-motion.css'};
+const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http://localhost').pathname;const file=routes[pathname]||(/^\/mini\/assets\/[a-z0-9-]+\.webp$/.test(pathname)?pathname.slice(6):null);if(!file){res.writeHead(404);return res.end();}
+const mime=file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':file.endsWith('.svg')?'image/svg+xml':file.endsWith('.webp')?'image/webp':'text/html';res.writeHead(200,{'Content-Type':mime+'; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"});res.end(fs.readFileSync(path.join(root,'miniapp',file)));});
 const checks=[],warnings=[],errors=[];
 function luminance(hex){hex=hex.replace("#","");if(hex.length===3)hex=[...hex].map(x=>x+x).join("");return hex.match(/[a-f0-9]{2}/gi).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);}
 function contrast(a,b){let x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
@@ -15,11 +15,11 @@ browser=await puppeteer.launch({headless:true,executablePath:process.env.BROWSER
 const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.url().includes('/mini/api/'))errors.push('Demo accessed private API');});
 async function inspect(label){const result=await page.evaluate(()=>{const visible=e=>!!(e.offsetWidth||e.offsetHeight||e.getClientRects().length)&&getComputedStyle(e).visibility!=='hidden';
 const outside=[...document.querySelectorAll('.page.shown button,.bottom-nav button,.period-control input,.day-sheet button,.day-sheet input')].filter(visible).map(e=>({name:e.id||e.textContent.trim().slice(0,35),r:e.getBoundingClientRect()})).filter(e=>e.r.left< -1||e.r.right>innerWidth+1).map(e=>e.name);
-const clipped=[...document.querySelectorAll('.page.shown h2,.page.shown h3,.nav-label,.day-sheet h2')].filter(visible).filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>e.id||e.textContent);
+const clipped=[...document.querySelectorAll('.page.shown h2,.page.shown h3,.nav-label,.day-sheet h2')].filter(visible).filter(e=>!e.classList.contains('sr-only')).filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>e.id||e.textContent);
 return {width:innerWidth,scroll:document.documentElement.scrollWidth,height:document.body.scrollHeight,outside,clipped};});const requested=page.viewport().width;checks.push({label,requested,...result});if(result.width>requested+1||result.scroll>requested+1||result.outside.length||result.clipped.length)warnings.push({label,...result});}
 for(const width of [320,390,768,1024,1440]){await page.setViewport({width,height:width<701?844:1000,deviceScaleFactor:1,isMobile:width<701,hasTouch:width<701});await page.goto(url,{waitUntil:'networkidle0'});await page.waitForFunction(()=>document.getElementById('home-hours').textContent!=='—');
 for(const theme of ['dark','light']){if(await page.$eval('body',e=>e.dataset.theme)!==theme)await page.click('#theme-switch');
-for(const tab of ['home','calendar','salary','review']){await page.click(`.bottom-nav [data-nav="${tab}"]`);await new Promise(r=>setTimeout(r,120));await inspect(`${width}/${theme}/${tab}`);await page.screenshot({path:path.join(out,`${width}-${theme}-${tab}.png`),fullPage:true});}
+for(const tab of ['home','calendar','salary','review']){await page.click(`.bottom-nav [data-nav="${tab}"]`);await new Promise(r=>setTimeout(r,360));await inspect(`${width}/${theme}/${tab}`);await page.screenshot({path:path.join(out,`${width}-${theme}-${tab}.png`),fullPage:true});}
 await page.click('.bottom-nav [data-nav="salary"]');
 await page.evaluate(()=>{document.getElementById('payment-history-filters').hidden=false;});
 await inspect(`${width}/${theme}/payment-history-filters`);
@@ -30,9 +30,9 @@ const palette=await page.evaluate(()=>{const s=getComputedStyle(document.body);r
 for(const fg of ['ink','muted','accent','positive','warning'])for(const bg of ['bg','surface','surface2']){const ratio=contrast(palette[fg],palette[bg]);checks.push({label:`${theme}/contrast/${fg}/${bg}`,ratio});if(ratio<4.5)warnings.push({label:`${theme}/contrast/${fg}/${bg}`,ratio});}
 }
 // The reading preference changes display only and persists across refresh.
-await page.click('.bottom-nav [data-nav="review"]');await page.$eval('#text-size-switch',e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.click('#text-size-switch');assert.equal(await page.$eval('#text-size-switch',e=>e.getAttribute('aria-pressed')),'true');await inspect(`${width}/large-preference`);await page.reload({waitUntil:'networkidle0'});assert.equal(await page.$eval('html',e=>e.dataset.reading),'large');
+await page.click('.bottom-nav [data-nav="review"]');await page.$eval('#more-appearance',e=>e.open=true);await page.$eval('#text-size-switch',e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.click('#text-size-switch');assert.equal(await page.$eval('#text-size-switch',e=>e.getAttribute('aria-pressed')),'true');await inspect(width+'/large-preference');await page.reload({waitUntil:'networkidle0'});assert.equal(await page.$eval('html',e=>e.dataset.reading),'large');
 for(const tab of ['home','calendar','salary','review']){await page.click(`.bottom-nav [data-nav="${tab}"]`);await inspect(`${width}/large/${tab}`);}
-await page.$eval('#text-size-switch',e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.click('#text-size-switch');
+await page.$eval('#more-appearance',e=>e.open=true);await page.$eval('#text-size-switch',e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.click('#text-size-switch');
 // Emulate 200% text, in addition to narrow reflow, without changing page data.
 if([320,390,1440].includes(width)){await page.evaluate(()=>document.documentElement.style.fontSize='32px');for(const tab of ['home','calendar','salary','review']){await new Promise(r=>setTimeout(r,180));try{await page.click(`.bottom-nav [data-nav="${tab}"]`);}catch(e){const detail=await page.evaluate(()=>({inert:document.querySelector('main').inert,dayHidden:document.getElementById('day-sheet').hidden,modalHidden:document.getElementById('modal').hidden,activePage:document.body.dataset.page,scroll:scrollY,viewport:{width:innerWidth,height:innerHeight,visual:visualViewport.height,offset:visualViewport.offsetTop,scale:visualViewport.scale},nav:[...document.querySelectorAll('.nav-item')].map(e=>{const r=e.getBoundingClientRect();return {name:e.dataset.nav,x:r.x,y:r.y,w:r.width,h:r.height,display:getComputedStyle(e).display,hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML.slice(0,300)};})}));await page.screenshot({path:path.join(out,'click-failure.png'),fullPage:false});warnings.push({label:`${width}/text-200/${tab}/click`,error:e.message,detail});await page.$eval(`.bottom-nav [data-nav="${tab}"]`,e=>e.click());}await inspect(`${width}/text-200/${tab}`);}await page.screenshot({path:path.join(out,`${width}-text-200.png`),fullPage:true});await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));}
 }
@@ -69,6 +69,13 @@ const secureControls=await page.evaluate(()=>({
 }));
 assert.ok(secureControls.setup&&secureControls.lock&&secureControls.bio&&secureControls.recovery);
 checks.push({label:'pin-biometry-recovery-forms-present',passed:true});
+const pinFields=await page.evaluate(()=>["pin-setup-code","pin-setup-confirm","pin-change-new","pin-change-confirm","pin-unlock-code"].map(id=>{
+ const el=document.getElementById(id);return {id,max:el.maxLength,inputmode:el.inputMode,type:el.type,cls:el.classList.contains("pin-code-field")};
+}));
+assert.ok(pinFields.every(field=>field.max===4&&field.inputmode==="numeric"&&field.type==="password"&&field.cls));
+const mixedPinInputs=await page.evaluate(()=>["pin-change-old","pin-disable-code"].map(id=>document.getElementById(id).minLength));
+assert.deepEqual(mixedPinInputs,[4,4],"change/disable forms must accept either a four-digit PIN or a recovery code");
+checks.push({label:'mobile-four-digit-pin-inputs',passed:true});
 await page.evaluate(()=>{document.getElementById('pin-setup-panel').hidden=false;});
 await inspect('390/pin-setup');
 await page.screenshot({path:path.join(out,'390-pin-setup.png'),fullPage:true});

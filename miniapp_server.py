@@ -146,6 +146,93 @@ ASSETS={
     "/mini/telegram-web-app.js":("vendor/telegram-web-app.js","application/javascript; charset=utf-8")}
 
 
+# Content-addressed public artwork. These exact paths are the entire public allowlist.
+ART_ASSETS={
+    "/mini/assets/final-icon-clean-scroll-d954ce725ff0.webp":("assets/final-icon-clean-scroll-d954ce725ff0.webp","image/webp"),
+    "/mini/assets/final-icon-clean-wallet-9deefd4d44e9.webp":("assets/final-icon-clean-wallet-9deefd4d44e9.webp","image/webp"),
+    "/mini/assets/final-icon-clean-torii-49c6dc6cc756.webp":("assets/final-icon-clean-torii-49c6dc6cc756.webp","image/webp"),
+    "/mini/assets/final-icon-clean-calendar-9c18bffbf639.webp":("assets/final-icon-clean-calendar-9c18bffbf639.webp","image/webp"),
+    "/mini/assets/final-icon-clean-money-128b58371b2d.webp":("assets/final-icon-clean-money-128b58371b2d.webp","image/webp"),
+    "/mini/assets/final-icon-clean-settings-0263a5cc0d29.webp":("assets/final-icon-clean-settings-0263a5cc0d29.webp","image/webp"),
+    "/mini/assets/final-icon-clean-spark-4d2571ee8039.webp":("assets/final-icon-clean-spark-4d2571ee8039.webp","image/webp"),
+    "/mini/assets/final-icon-clean-next-7d9601c6d919.webp":("assets/final-icon-clean-next-7d9601c6d919.webp","image/webp"),
+    "/mini/assets/final-icon-clean-date-b899e14bc006.webp":("assets/final-icon-clean-date-b899e14bc006.webp","image/webp"),
+    "/mini/assets/final-icon-clean-arrival-ec8922b3206d.webp":("assets/final-icon-clean-arrival-ec8922b3206d.webp","image/webp"),
+    "/mini/assets/final-branch-foliage-5fe189279c88.webp":("assets/final-branch-foliage-5fe189279c88.webp","image/webp"),
+    "/mini/assets/final-brand-wordmark-36c20742ee25.webp":("assets/final-brand-wordmark-36c20742ee25.webp","image/webp"),
+    "/mini/assets/final-icon-scroll-e25e518dc16a.webp":("assets/final-icon-scroll-e25e518dc16a.webp","image/webp"),
+    "/mini/assets/final-icon-wallet-bc1a7e6d19a4.webp":("assets/final-icon-wallet-bc1a7e6d19a4.webp","image/webp"),
+    "/mini/assets/final-icon-torii-3a0c8bae5009.webp":("assets/final-icon-torii-3a0c8bae5009.webp","image/webp"),
+    "/mini/assets/final-icon-calendar-186c65ead537.webp":("assets/final-icon-calendar-186c65ead537.webp","image/webp"),
+    "/mini/assets/final-icon-money-103d3bba69f4.webp":("assets/final-icon-money-103d3bba69f4.webp","image/webp"),
+    "/mini/assets/final-icon-settings-130aa9c0ce20.webp":("assets/final-icon-settings-130aa9c0ce20.webp","image/webp"),
+    "/mini/assets/final-icon-spark-14372dd591c4.webp":("assets/final-icon-spark-14372dd591c4.webp","image/webp"),
+    "/mini/assets/final-icon-next-1db95a1a9b21.webp":("assets/final-icon-next-1db95a1a9b21.webp","image/webp"),
+    "/mini/assets/final-icon-date-380b399902de.webp":("assets/final-icon-date-380b399902de.webp","image/webp"),
+    "/mini/assets/final-icon-arrival-105d5246c824.webp":("assets/final-icon-arrival-105d5246c824.webp","image/webp"),
+    "/mini/assets/final-quick-glass-011e47bcbe9a.webp":("assets/final-quick-glass-011e47bcbe9a.webp","image/webp"),
+    "/mini/assets/final-week-panel-4668083e1a59.webp":("assets/final-week-panel-4668083e1a59.webp","image/webp"),
+    "/mini/assets/final-signature-28e37af697be.webp":("assets/final-signature-28e37af697be.webp","image/webp"),
+    "/mini/assets/detail-week-clean-6b3419269a09.webp":("assets/detail-week-clean-6b3419269a09.webp","image/webp"),
+    "/mini/assets/detail-agenda-clean-ac629e56dd71.webp":("assets/detail-agenda-clean-ac629e56dd71.webp","image/webp"),
+    "/mini/assets/detail-week-glass-7f2f3c3c3b3e.webp":("assets/detail-week-glass-7f2f3c3c3b3e.webp","image/webp"),
+    "/mini/assets/detail-agenda-glass-0717be50be94.webp":("assets/detail-agenda-glass-0717be50be94.webp","image/webp"),
+    "/mini/assets/detail-nav-glass-043534e8f40c.webp":("assets/detail-nav-glass-043534e8f40c.webp","image/webp"),
+    "/mini/assets/detail-next-plan-d9331b03af67.webp":("assets/detail-next-plan-d9331b03af67.webp","image/webp"),
+    "/mini/assets/detail-top-foliage-033081874aaa.webp":("assets/detail-top-foliage-033081874aaa.webp","image/webp"),
+    "/mini/assets/detail-bottom-foliage-cef2628a1a01.webp":("assets/detail-bottom-foliage-cef2628a1a01.webp","image/webp"),
+    "/mini/assets/detail-card-art-578972745db1.webp":("assets/detail-card-art-578972745db1.webp","image/webp"),
+    "/mini/assets/detail-action-art-c9ce0d8b8bb1.webp":("assets/detail-action-art-c9ce0d8b8bb1.webp","image/webp"),
+    "/mini/assets/detail-header-material-0a5a04b47f1c.webp":("assets/detail-header-material-0a5a04b47f1c.webp","image/webp"),
+    "/mini/assets/detail-wallpaper-fa506d0c4788.webp":("assets/detail-wallpaper-fa506d0c4788.webp","image/webp"),
+    "/mini/assets/detail-moon-marker-dcf86d9a8b7d.webp":("assets/detail-moon-marker-dcf86d9a8b7d.webp","image/webp"),
+    "/mini/assets/ref-divider-card-clean-42aca0cc6bfb.webp":("assets/ref-divider-card-clean-42aca0cc6bfb.webp","image/webp"),
+    "/mini/assets/ref-divider-top-clean-36c90fb2ea70.webp":("assets/ref-divider-top-clean-36c90fb2ea70.webp","image/webp"),
+    "/mini/assets/ref-divider-top-e0f18378d86e.webp":("assets/ref-divider-top-e0f18378d86e.webp","image/webp"),
+    "/mini/assets/ref-divider-card-0a104d5eabf4.webp":("assets/ref-divider-card-0a104d5eabf4.webp","image/webp"),
+    "/mini/assets/ref-spirit-wide-c26a506172f8.webp":("assets/ref-spirit-wide-c26a506172f8.webp","image/webp"),
+    "/mini/assets/ref-wall-top-soft-0ef66f7ee949.webp":("assets/ref-wall-top-soft-0ef66f7ee949.webp","image/webp"),
+    "/mini/assets/ref-card-leaves-8c02807fd239.webp":("assets/ref-card-leaves-8c02807fd239.webp","image/webp"),
+    "/mini/assets/ref-week-moon-185b91eb554e.webp":("assets/ref-week-moon-185b91eb554e.webp","image/webp"),
+    "/mini/assets/ref-wall-top-6cccca7b45bf.webp":("assets/ref-wall-top-6cccca7b45bf.webp","image/webp"),
+    "/mini/assets/ref-wall-bottom-44c55fe49843.webp":("assets/ref-wall-bottom-44c55fe49843.webp","image/webp"),
+    "/mini/assets/ref-moon-01e4517fa1f0.webp":("assets/ref-moon-01e4517fa1f0.webp","image/webp"),
+    "/mini/assets/ref-brand-b7e588e9c9fa.webp":("assets/ref-brand-b7e588e9c9fa.webp","image/webp"),
+    "/mini/assets/ref-header-edd4f95c6f54.webp":("assets/ref-header-edd4f95c6f54.webp","image/webp"),
+    "/mini/assets/ref-spirit-d072a964e518.webp":("assets/ref-spirit-d072a964e518.webp","image/webp"),
+    "/mini/assets/ref-shrine-8a3b91b4c271.webp":("assets/ref-shrine-8a3b91b4c271.webp","image/webp"),
+    "/mini/assets/ref-action-left-e3e01bf0ce36.webp":("assets/ref-action-left-e3e01bf0ce36.webp","image/webp"),
+    "/mini/assets/ref-action-right-76221cbe8da8.webp":("assets/ref-action-right-76221cbe8da8.webp","image/webp"),
+    "/mini/assets/ref-wallpaper-6e7581a48331.webp":("assets/ref-wallpaper-6e7581a48331.webp","image/webp"),
+    "/mini/assets/mn-spirit-707f11311228.webp":("assets/mn-spirit-707f11311228.webp","image/webp"),
+    "/mini/assets/mn-river-c4730ee31b4b.webp":("assets/mn-river-c4730ee31b4b.webp","image/webp"),
+    "/mini/assets/mn-mask-cd9b0841aad2.webp":("assets/mn-mask-cd9b0841aad2.webp","image/webp"),
+    "/mini/assets/mn-shrine-2181758be10a.webp":("assets/mn-shrine-2181758be10a.webp","image/webp"),
+    "/mini/assets/rhythm-art-forest-65ba18066661.webp":("assets/rhythm-art-forest-65ba18066661.webp","image/webp"),
+    "/mini/assets/rhythm-art-dusk-68469b73cb00.webp":("assets/rhythm-art-dusk-68469b73cb00.webp","image/webp"),
+    "/mini/assets/rhythm-art-night-c74b4655db7b.webp":("assets/rhythm-art-night-c74b4655db7b.webp","image/webp"),
+    "/mini/assets/v12-calendar-8fb86563ed55.webp":("assets/v12-calendar-8fb86563ed55.webp","image/webp"),
+    "/mini/assets/v12-money-412c707276be.webp":("assets/v12-money-412c707276be.webp","image/webp"),
+    "/mini/assets/v12-settings-02e6bb5b8760.webp":("assets/v12-settings-02e6bb5b8760.webp","image/webp"),
+    "/mini/assets/v12-day-off-4bdcfdb8180a.webp":("assets/v12-day-off-4bdcfdb8180a.webp","image/webp"),
+    "/mini/assets/v12-day-work-60bea7012c52.webp":("assets/v12-day-work-60bea7012c52.webp","image/webp"),
+    "/mini/assets/v12-day-fact-77f0d3791fdc.webp":("assets/v12-day-fact-77f0d3791fdc.webp","image/webp"),
+    "/mini/assets/v12-day-night-e6982979a728.webp":("assets/v12-day-night-e6982979a728.webp","image/webp"),
+    "/mini/assets/v12-day-past-d5e7512b43b8.webp":("assets/v12-day-past-d5e7512b43b8.webp","image/webp"),
+    "/mini/assets/v12-day-future-2bc90bd3a4df.webp":("assets/v12-day-future-2bc90bd3a4df.webp","image/webp"),
+    "/mini/assets/v12-workspace-money-c35e54f5f51d.webp":("assets/v12-workspace-money-c35e54f5f51d.webp","image/webp"),
+    "/mini/assets/v12-workspace-plan-2067f7609e3b.webp":("assets/v12-workspace-plan-2067f7609e3b.webp","image/webp"),
+    "/mini/assets/v12-workspace-reports-d640b72d4a45.webp":("assets/v12-workspace-reports-d640b72d4a45.webp","image/webp"),
+    "/mini/assets/v12-workspace-settings-2dc8aed6188f.webp":("assets/v12-workspace-settings-2dc8aed6188f.webp","image/webp"),
+    "/mini/assets/v12-modal-8fc4b547d32e.webp":("assets/v12-modal-8fc4b547d32e.webp","image/webp"),
+    "/mini/assets/v12-empty-9d7d7e4417cd.webp":("assets/v12-empty-9d7d7e4417cd.webp","image/webp"),
+}
+ASSETS.update(ART_ASSETS)
+ASSETS.update({
+    "/mini/rhythm-motion.js":("rhythm-motion.js","application/javascript; charset=utf-8"),
+    "/mini/rhythm-motion.css":("rhythm-motion.css","text/css; charset=utf-8")})
+
+
 class MiniAppHandler(BaseHTTPRequestHandler):
     server_version="WorkShift"
     sys_version=""
@@ -156,12 +243,12 @@ class MiniAppHandler(BaseHTTPRequestHandler):
     def log_message(self,format,*args):
         # Never log request URLs, headers, initData or personal data.
         return
-    def _header(self,code,mimetype="application/json",n=None):
+    def _header(self,code,mimetype="application/json",n=None,cache_control="no-store"):
         self.send_response(code)
         self.send_header("Content-Type",mimetype)
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Referrer-Policy","no-referrer")
-        self.send_header("Cache-Control","no-store")
+        self.send_header("Cache-Control",cache_control)
         self.send_header("Permissions-Policy","camera=(), microphone=(), geolocation=()")
         self.send_header("Content-Security-Policy",
             "default-src 'none'; script-src 'self'; "
@@ -184,7 +271,7 @@ class MiniAppHandler(BaseHTTPRequestHandler):
         file=ROOT/name
         if not file.is_file():return self._header(404,"application/json",0)
         data=file.read_bytes()
-        self._header(200,mime,len(data))
+        self._header(200,mime,len(data),cache_control="public, max-age=31536000, immutable" if path in ART_ASSETS else "no-store")
         if not head:self.wfile.write(data)
     def do_HEAD(self):self._asset(head=True)
     def do_GET(self):self._asset()

@@ -1,0 +1,44 @@
+/* Optional motion layer. Existing atmosphere tokens own all materials and colors. */
+body[data-rhythm-motion="active"] .bottom-nav[data-motion-nav="ready"] {
+  isolation: isolate;
+}
+body[data-rhythm-motion="active"] .bottom-nav[data-motion-nav="ready"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--rm-nav-width);
+  height: var(--rm-nav-height);
+  border-radius: var(--rm-nav-radius, 18px);
+  transform: translate(var(--rm-nav-x), var(--rm-nav-y));
+  background: var(--accent-gradient);
+  box-shadow: 0 4px 14px var(--scene-glow);
+  transition: transform 230ms cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+body[data-rhythm-motion="active"] .bottom-nav[data-motion-nav="ready"] .nav-item {
+  position: relative;
+  z-index: 1;
+}
+body[data-rhythm-motion="active"] .bottom-nav[data-motion-nav="ready"] .nav-item.active {
+  background: transparent;
+  box-shadow: none;
+}
+body[data-rhythm-motion="quiet"] .home-glints {
+  animation-play-state: paused !important;
+}
+/* A system change takes effect immediately, even before the JS change event. */
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  body[data-rhythm-motion] .bottom-nav[data-motion-nav="ready"]::before { display: none; }
+  body[data-rhythm-motion] .bottom-nav[data-motion-nav="ready"] .nav-item.active {
+    background: var(--accent-gradient);
+    box-shadow: none;
+  }
+}
+@media (forced-colors: active) {
+  body[data-rhythm-motion] .bottom-nav[data-motion-nav="ready"] .nav-item.active {
+    background: Highlight;
+    color: HighlightText;
+    outline: 2px solid Highlight;
+  }
+}

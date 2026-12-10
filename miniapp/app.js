@@ -1,4 +1,4 @@
-/* Мои смены · Telegram Mini App. All personal data comes from an authenticated API. */
+/* Ритм · Telegram Mini App. All personal data comes from an authenticated API. */
 (() => {
   "use strict";
   const tg=window.Telegram?.WebApp;
@@ -17,6 +17,10 @@
   // The optional server-enforced second lock is OFF until the owner enables it.
   let securityEnabled=false,securityChecked=false,securityToken="",securityBusy=false;
   let biometricManagerCache=null;
+  // A background/lock transition invalidates every pending unlock attempt.
+  let sessionLockEpoch=0,sessionUnlocking=false,sessionLockReason="idle";
+  // Recovery rotation can finish while hidden. Keep its continuation only in memory.
+  let securityRecoveryCode="",securityRecoveryContinuation=null;
   try{const stored=localStorage.getItem("workshift_session_lock_minutes_v1");if(stored!==null){const saved=Number(stored);if(sessionLockOptions.includes(saved))sessionLockMinutes=saved;}}catch(e){}
   const phonePrivacyPrefsKey="workshift_phone_privacy_v1";
   const phonePrivacyPrefs={autoVisibility:false,shake:false,orientation:false,haptics:false,shakeThreshold:14};
@@ -87,18 +91,21 @@
   }
   async function runWrite(candidate,title,message,needsConfirmation=true,retry=false){
     if(!connected){notify("Демонстрация: реальные записи не изменяются.");return false;}
-    if(commandBusy)return false;
+    if(commandBusy||sessionLocked||document.hidden)return false;
     if(!amountsVisible&&["save_payment","save_adjustment","void_money","restore_money","set_rate","remove_future_rate"].includes(candidate.action)){
       notify("Сначала покажи суммы кнопкой с глазом, чтобы проверить финансовое действие.");return false;
     }
     if(!state?.capabilities?.writes){notify("Запись временно недоступна. Обнови кабинет.");return false;}
     if(!navigator.onLine||!fresh||loading){notify("Нет актуального соединения. Обнови данные перед сохранением.");return false;}
     if(pendingRequest&&!retry){notify("Сначала проверь предыдущую запись кнопкой «Проверить сохранение».");return false;}
+    const writeEpoch=sessionLockEpoch;
     commandBusy=true;paintHome();paintWriteRecovery();
     if(actualDraft)query("#actual-form fieldset").disabled=true;
     let sent=false;
     try{
       if(needsConfirmation&&!await modal(title,message))return false;
+      if(writeEpoch!==sessionLockEpoch||sessionLocked||document.hidden)return false;
+      if(!amountsVisible&&["save_payment","save_adjustment","void_money","restore_money","set_rate","remove_future_rate"].includes(candidate.action))return false;
       // Cancel an older read before changing state; it must not overwrite the result.
       requestController?.abort();requestSequence++;loading=false;
       rememberWrite(candidate);sent=true;
@@ -144,6 +151,7 @@
     const locked=commandBusy||Boolean(pendingRequest);
     for(const id of ["plan-fields","bulk-fields"]){const field=byId(id);if(field)field.disabled=locked;}
     document.querySelectorAll('.day-off-action').forEach(button=>button.disabled=locked);
+    syncBulkControls();paintCalendarNavigation();
   }
   async function savePlanHere(draft){
     const row=dayRows().find(r=>r.day===draft.day);
@@ -174,9 +182,22 @@
   }
   function paintActualOffActions(facts,row){
     if(row.day>moscowDay()||row.open||(connected&&!state.capabilities?.actual_days_off))return;
+    // The preview and its revision must describe the same rendered facts, even
+    // when a dirty plan keeps this DOM alive through a background state refresh.
+    const renderedRevision=state?.actual_editor?.revisions?.[row.day];
+    const snapshotCurrent=()=>{
+      if(!connected||renderedRevision===state?.actual_editor?.revisions?.[row.day])return true;
+      notify("Фактические отметки изменились. Сохрани или отмени ввод и открой день заново, чтобы проверить актуальные часы.","warning");
+      return false;
+    };
     const button=append(facts,"button",row.records.length?"text-button day-off-action":"secondary-action day-off-action",
       row.actual_off?(row.archived_shifts?"Восстановить прежнюю работу":"Снять отметку выходного"):row.records.length?"Вместо работы — фактически выходной":"Фактически выходной");
-    button.type="button";button.id="actual-off-action";button.onclick=()=>changeActualOff(row);
+    button.type="button";button.id="actual-off-action";button.onclick=async()=>{
+      if(dayActionAvailable()&&!snapshotCurrent())return;
+      const context=await confirmDayTransition("Продолжить с фактической отметкой?","В плане есть несохранённые изменения. Если фактическая отметка будет сохранена, этот ввод отменится. Продолжить?");
+      if(!context||!dayContextCurrent(context)||!snapshotCurrent())return;
+      await changeActualOff(row);
+    };
     writeRetry(facts,"day-write-retry");lockPlanControls();
   }
 
@@ -184,15 +205,54 @@
     if(!pendingRequest)return;
     await runWrite(pendingRequest,"Проверить сохранение","Повторим тот же запрос. Уже сохранённое действие не выполнится ещё раз.",true,true);
   }
+  // A pending modal must never discard another day's input or resume after locking.
+  let dayTransitionBusy=false;
+  function captureDayContext(){
+    const sheet=byId("day-sheet");
+    return {epoch:sessionLockEpoch,day:selectedDay,month:currentMonth,hidden:sheet.hidden,
+      content:byId("day-details").firstElementChild,actual:actualDraft,recovery:recoveryDraft,
+      plan:planDraft,breaks:breakPanel};
+  }
+  function dayActionAvailable(){
+    return Boolean(state)&&!sessionLocked&&!document.hidden&&!commandBusy&&!pendingRequest&&!breakPanel?.busy;
+  }
+  function dayContextCurrent(context){
+    return dayActionAvailable()&&context.epoch===sessionLockEpoch&&context.day===selectedDay&&
+      context.month===currentMonth&&context.hidden===byId("day-sheet").hidden&&
+      context.content===byId("day-details").firstElementChild&&context.actual===actualDraft&&
+      context.recovery===recoveryDraft&&context.plan===planDraft&&context.breaks===breakPanel;
+  }
+  async function confirmDayTransition(title="Открыть другую форму?",message="Изменения текущего дня ещё не сохранены. Продолжить и отменить этот ввод?"){
+    if(dayTransitionBusy||!dayActionAvailable()||!byId("modal").hidden){
+      if(pendingRequest)notify("Сначала проверь предыдущее сохранение.");
+      return null;
+    }
+    const context=captureDayContext();dayTransitionBusy=true;
+    try{
+      if((actualDraft?.dirty||recoveryDraft?.dirty||planDraft?.dirty||breakPanel?.dirty)&&!await modal(title,message))return null;
+      return dayContextCurrent(context)?context:null;
+    }finally{dayTransitionBusy=false;}
+  }
+  async function cancelActualEditor(draft){
+    if(actualDraft!==draft||byId("day-sheet").hidden)return;
+    const context=await confirmDayTransition("Отменить изменения?","Введённые часы, перерыв и комментарий ещё не сохранены. Продолжить без них?");
+    if(!context||!dayContextCurrent(context)||actualDraft!==draft)return;
+    actualDraft=null;paintDay();syncClosingConfirmation();
+    query(".day-sheet").scrollTop=0;byId("day-close").focus();
+  }
   function actualSummary(item){
     return item?`${item.start}–${item.end||"смена открыта"}${item.next_day?" (+1 день)":""}, перерыв ${item.break_minutes} мин`:"Записи нет";
   }
-  function openActualEditor(item,row,resume=null){
+  async function openActualEditor(item,row,resume=null){
+    if(byId("day-sheet").hidden||row?.day!==selectedDay)return;
+    const context=await confirmDayTransition();
+    if(!context||!dayContextCurrent(context))return;
     if(toastTask)clearTimeout(toastTask);byId("toast").hidden=true;
     if(connected&&!state?.capabilities?.actual_edits){
       item?.end?openChatDestination("fix",{day:row.day,id:item.id}):openChatDestination("day",row.day);return;
     }
     if(commandBusy||pendingRequest){notify("Сначала проверь предыдущее сохранение.");return;}
+    breakPanel=null;breakSequence++;recoveryDraft=null;planDraft=null;
     const mode=!item?"add_shift":item.end?"correct_shift":"close_shift";
     const currentClock=new Intl.DateTimeFormat("ru-RU",{timeZone:"Europe/Moscow",hour:"2-digit",minute:"2-digit"}).format(new Date(serverNow()));
     actualDraft=resume?{...resume,action:resume.action,day:row.day,shift_id:item?.id||null,
@@ -204,10 +264,11 @@
        break_minutes:item?.break_minutes??state?.actual_editor?.default_break_minutes??30,
        before:actualSummary(item),reason:"",dirty:false,tracked:Boolean(item?.tracked_breaks)};
     renderActualEditor();
-    query(".day-sheet").scrollTop=0;byId("actual-start").focus({preventScroll:true});
+    query(".day-sheet").scrollTop=0;byId("actual-start").focus({preventScroll:true});syncClosingConfirmation();
   }
   function renderActualEditor(){
     const draft=actualDraft;if(!draft)return;
+    rememberFactEditor("actual");
     const box=byId("day-details");box.replaceChildren();
     const section=append(box,"section","actual-editor");
     append(section,"h3","",draft.action==="add_shift"?"Добавить фактическую смену":draft.action==="close_shift"?"Уточнить и сохранить уход":"Исправить фактическую смену");
@@ -228,7 +289,7 @@
     const retry=append(form,"button","secondary-action actual-retry","Проверить сохранение");retry.id="actual-retry";retry.type="button";retry.hidden=!pendingRequest;retry.onclick=retryWrite;
     const actions=append(fields,"div","actual-actions"),save=append(actions,"button","main-action",connected?"Сохранить изменения":"Проверить выбор"),cancel=append(actions,"button","secondary-action","Отмена");
     save.type="submit";save.id="actual-save";cancel.type="button";cancel.id="actual-cancel";
-    cancel.onclick=()=>{actualDraft=null;paintDay();query(".day-sheet").scrollTop=0;byId("day-close").focus();};
+    cancel.onclick=()=>cancelActualEditor(draft);
     const refresh=()=>{
       const toMins=t=>/^\d{2}:\d{2}$/.test(t)?Number(t.slice(0,2))*60+Number(t.slice(3)):NaN;
       const a=toMins(draft.start),b=toMins(draft.end),gross=(b-a+1440)%1440,br=Number(draft.break_minutes);
@@ -262,6 +323,7 @@
   }
 
   let calendarMode="calendar",tableFilter="relevant",tableSort="date-asc",tableSearch="",chartMetric="money",chartInstance=null,chartPointerHandler=null,dayReturnFocus=null;
+  let chartLibraryPromise=null,chartLibraryFailed=false,chartRenderSequence=0,annualChartRenderSequence=0;
   const serverNow=()=>Date.now()+serverOffset;
   const moscowDay=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Moscow",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(serverNow()));
   byId("demo-banner").hidden=connected;
@@ -329,11 +391,24 @@
     document.body.dataset.theme=name==="light"?"light":"dark";
     byId("theme-switch").textContent=name==="light"?"☾":"☼";
     try{localStorage.setItem("workshift_theme",name);}catch(e){}
-    try{tg?.setHeaderColor?.(name==="light"?"#f3f5f9":"#0c1424");tg?.setBackgroundColor?.(name==="light"?"#f3f5f9":"#0c1424");}catch(e){}
-    if(state)requestAnimationFrame(drawChart);
+    syncAtmosphereChrome();
+    text("theme-row-switch",name==="light"?"Светлая":"Тёмная");
+    byId("theme-switch").setAttribute("aria-label",name==="light"?"Включить тёмную тему":"Включить светлую тему");
+    if(state)requestAnimationFrame(()=>{drawChart();if(annualData&&amountsVisible)drawAnnualChart();});
+  }
+  function syncAtmosphereChrome(){
+    const color=getComputedStyle(document.body).getPropertyValue("--bg").trim();
+    if(!/^#[0-9a-f]{6}$/i.test(color))return;
+    if(syncAtmosphereChrome.lastColor===color)return;
+    syncAtmosphereChrome.lastColor=color;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content",color);
+    try{tg?.setHeaderColor?.(color);tg?.setBackgroundColor?.(color);tg?.setBottomBarColor?.(color);}catch(e){}
   }
   function navigate(page){
+    if(page!=="home")setScheduleDrawer(false);
+    if(document.body.dataset.page!==page)clearChartViews();
     document.body.dataset.page=page;
+    placeCalendarPeriod(page);
     query(".skip-link").href="#page-"+page;
     document.querySelectorAll(".page").forEach(e=>e.classList.toggle("shown",e.id==="page-"+page));
     document.querySelectorAll("[data-nav].nav-item").forEach(e=>{
@@ -344,7 +419,7 @@
     });
     window.scrollTo({top:0,behavior:"instant"});
     tg?.HapticFeedback?.selectionChanged?.();
-    if(page==="salary")requestAnimationFrame(drawChart);
+    if(page==="salary")requestAnimationFrame(()=>{drawChart(true);if(annualData&&amountsVisible)drawAnnualChart(true);});
   }
   async function post(path,payload,signal){
     const securityOperation=(path==="/mini/api/security"||
@@ -380,7 +455,7 @@
         }
         if(response.status===429)message="Слишком много попыток. Повтори позже.";
         if(securityOperation){
-          const names={invalid_credential:"Неверный PIN, код или биометрический ключ.",weak_pin:"Выбери более надёжный PIN из 6 цифр.",
+          const names={invalid_credential:"Неверный PIN, код или биометрический ключ.",weak_pin:"Выбери четыре цифры без повторов и очевидных комбинаций.",
             temporarily_locked:"Попытки временно заблокированы. Повтори позже.",security_locked:"Сначала разблокируй кабинет.",
             already_enabled:"PIN уже включён.",not_enabled:"PIN пока не настроен.",
             bad_biometric:"Устройство не предоставило биометрический ключ."};
@@ -501,22 +576,254 @@
     const minutes=Math.max(0,Math.round((value||0)*60));
     return Math.floor(minutes/60)+" ч "+pad(minutes%60)+" мин";
   }
+  function readPaidHours(value){
+    if((typeof value!=="number"&&typeof value!=="string")||(typeof value==="string"&&!value.trim()))return null;
+    const hours=Number(value);return Number.isFinite(hours)&&hours>=0?hours:null;
+  }
+  // Atmosphere is a local display preference, independent of work and financial records.
+  const homeScenes=["auto","forest","dusk","night"];
+  const homeSceneNames={forest:"Лес",dusk:"Сумерки",night:"Ночь"};
+  const homeReducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+  let homeScenePreference="auto",homeMotionEnabled=true;
+  function paintHomeAtmosphere(){
+    if(!byId("home-scene-panel"))return; // Older cached markup remains usable during a static release.
+    const hour=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Moscow",hour:"2-digit",hourCycle:"h23"}).format(new Date(serverNow())));
+    const scene=homeScenePreference==="auto"?(hour>=5&&hour<16?"forest":hour>=16&&hour<21?"dusk":"night"):homeScenePreference;
+    document.body.dataset.homeScene=scene;
+    document.body.dataset.homeScenePreference=homeScenePreference;
+    document.body.dataset.homeMotion=homeReducedMotion.matches?"reduced":homeMotionEnabled?"on":"off";
+    document.querySelectorAll("button[data-home-scene]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.homeScene===homeScenePreference)));
+    text("home-scene-status",homeScenePreference==="auto"?"Авто · "+homeSceneNames[scene]:homeSceneNames[scene]);
+    text("more-scene-status",homeScenePreference==="auto"?"Авто · "+homeSceneNames[scene]:homeSceneNames[scene]);
+    text("home-scene-caption",homeSceneNames[scene]+" · твой ритм");
+    document.querySelectorAll("#home-motion-toggle,#more-motion-toggle").forEach(motion=>{
+      motion.setAttribute("aria-pressed",String(homeMotionEnabled&&!homeReducedMotion.matches));
+      motion.disabled=homeReducedMotion.matches;
+      motion.textContent=homeReducedMotion.matches?"Без движения":homeMotionEnabled?"Эффекты включены":"Эффекты выключены";
+    });
+    text("home-motion-note",homeReducedMotion.matches?"Устройство настроено на уменьшение движения.":homeMotionEnabled?"Плавные переходы, мягкий свет и отклик на нажатие.":"Иллюстрации остаются неподвижными.");
+    syncAtmosphereChrome();
+    if(state)requestAnimationFrame(()=>{drawChart();if(annualData&&amountsVisible)drawAnnualChart();});
+  }
+  function closeHomeAtmosphere(restoreFocus=false){
+    if(!byId("home-scene-panel"))return;
+    byId("home-scene-panel").hidden=true;
+    byId("home-scene-toggle").setAttribute("aria-expanded","false");
+    if(restoreFocus)byId("home-scene-toggle").focus();
+  }
+  function initHomeAtmosphere(){
+    if(!byId("home-scene-panel"))return;
+    try{
+      const savedScene=localStorage.getItem("workshift_home_scene_v1");
+      const scene=savedScene==="dawn"?"forest":savedScene;
+      if(homeScenes.includes(scene))homeScenePreference=scene;
+      homeMotionEnabled=localStorage.getItem("workshift_home_motion_v1")!=="off";
+      if(savedScene==="dawn"){try{localStorage.setItem("workshift_home_scene_v1","forest");}catch(e){}}
+    }catch(e){}
+    byId("home-scene-toggle").onclick=()=>{
+      if(sessionLocked||document.hidden)return;
+      const open=byId("home-scene-panel").hidden;
+      byId("home-scene-panel").hidden=!open;
+      byId("home-scene-toggle").setAttribute("aria-expanded",String(open));
+      if(open){
+        document.querySelector('button[data-home-scene="'+homeScenePreference+'"]')?.focus({preventScroll:true});
+        byId("home-scene-panel").scrollIntoView({block:"nearest",behavior:"instant"});
+      }
+    };
+    document.querySelectorAll("button[data-home-scene]").forEach(button=>button.addEventListener("click",()=>{
+      if(sessionLocked||document.hidden||!homeScenes.includes(button.dataset.homeScene))return;
+      homeScenePreference=button.dataset.homeScene;
+      try{localStorage.setItem("workshift_home_scene_v1",homeScenePreference);}catch(e){}
+      paintHomeAtmosphere();
+    }));
+    document.querySelectorAll("#home-motion-toggle,#more-motion-toggle").forEach(button=>button.onclick=()=>{
+      if(sessionLocked||document.hidden||homeReducedMotion.matches)return;
+      homeMotionEnabled=!homeMotionEnabled;
+      try{localStorage.setItem("workshift_home_motion_v1",homeMotionEnabled?"on":"off");}catch(e){}
+      paintHomeAtmosphere();
+    });
+    byId("home-scene-panel").addEventListener("keydown",event=>{
+      if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closeHomeAtmosphere(true);}
+    });
+    homeReducedMotion.addEventListener?.("change",paintHomeAtmosphere);
+    // Display-only work has its own listener and cannot interrupt the security lifecycle.
+    const updateHomeVisibility=()=>{
+      document.body.dataset.homePaused=String(document.hidden);
+      if(document.hidden)closeHomeAtmosphere();
+    };
+    document.addEventListener("visibilitychange",updateHomeVisibility);
+    byId("shift-correction-tools").addEventListener("toggle",()=>{
+      const panel=byId("shift-correction-tools");
+      if(panel.open&&!panel.hidden&&!sessionLocked&&!document.hidden&&byId("page-home").classList.contains("shown"))
+        panel.scrollIntoView({block:"center",behavior:"instant"});
+    });
+    paintHomeAtmosphere();
+  }
+  // The daily agenda is independent of the month selected for reports.
+  function homeDayContext(){
+    const agenda=state?.agenda,today=agenda?.today||moscowDay();
+    const day=(agenda?.days||[]).find(row=>row.day===today);
+    const currentPlan=agenda?.current_plan;
+    if(currentPlan){
+      const timing=currentPlan.start+"–"+currentPlan.end+(currentPlan.next_day?" · +1 день":"");
+      return {state:"planned",title:"Смена по плану",subtitle:dateLabel(currentPlan.day)+" · "+timing+". Приход ещё не отмечен."};
+    }
+    const closed=(state?.shifts||[]).filter(row=>row.day===today&&row.end);
+    if(day?.status==="worked"||closed.length){
+      const knownHours=closed.length&&closed.every(row=>readPaidHours(row.hours)!==null);
+      const detail=knownHours?formatHours(closed.reduce((sum,row)=>sum+readPaidHours(row.hours),0))+" за сегодня. ":"Сегодняшняя смена записана. ";
+      return {state:"completed",title:"Смена завершена",subtitle:detail+"Можно начать ещё одну."};
+    }
+    if(day?.status==="actual_off"||day?.status==="off"||day?.plan?.status==="off"){
+      return {state:"off",title:"Сегодня выходной",subtitle:"Если вышел на работу — отметь приход."};
+    }
+    if(day?.status==="planned"&&day.start&&day.end){
+      return {state:"planned",title:"Сегодня по графику",subtitle:day.start+"–"+day.end+(day.next_day?" · +1 день":"")+". Отметь приход, когда начнёшь."};
+    }
+    return {state:"idle",title:"Ты вне смены",subtitle:"Отметь приход — перерыв учтём автоматически."};
+  }
+
+  function paintDashboardAverage(){
+    const value=byId("home-average-hours"),trend=byId("home-average-trend");
+    if(!value||!trend)return;
+    const sum=state?.summary,hours=readPaidHours(sum?.hours),count=Number(sum?.shifts);
+    const valid=hours!==null&&Number.isSafeInteger(count)&&count>0;
+    value.textContent=valid?"≈ "+formatHours(hours/count):"—";
+    trend.textContent=valid?"По закрытым сменам":"Нет закрытых смен";
+    trend.dataset.change="none";
+    // Reuse already-loaded annual data. Never invent a comparison or fetch
+    // extra personal/financial data merely to decorate the home screen.
+    if(!valid||!state?.month||!annualData||!Array.isArray(annualData.months))return;
+    const [year,month]=state.month.split("-").map(Number);
+    const previous=new Date(Date.UTC(year,month-2,1)).toISOString().slice(0,7);
+    const row=annualData.months.find(m=>m.month===previous);
+    const oldHours=readPaidHours(row?.hours),oldCount=Number(row?.shifts);
+    if(oldHours===null||oldHours<=0||!Number.isSafeInteger(oldCount)||oldCount<=0)return;
+    const pct=Math.round(((hours/count)/(oldHours/oldCount)-1)*100);
+    if(!Number.isFinite(pct))return;
+    trend.textContent=(pct>0?"↑ +":pct<0?"↓ ":"")+pct+"% к прошлому месяцу";
+    trend.dataset.change=pct>0?"up":pct<0?"down":"same";
+    trend.title="Изменение средней продолжительности закрытой смены";
+  }
+  function initMonthDashboard(){
+    const correction=byId("mn-home-correction"),add=byId("mn-home-add-shift"),analytics=byId("mn-home-analytics");
+    const panel=byId("shift-correction-tools"),form=byId("mn-dashboard-date-form"),date=byId("mn-dashboard-date");
+    if(!correction||!add||!analytics||!panel||!form||!date)return;
+    const available=()=>dayActionAvailable()&&!loading&&!calendarRouteBusy&&byId("day-sheet").hidden&&byId("workspace-sheet").hidden&&byId("modal").hidden;
+    let mode="add",opening=false;
+    const sync=()=>{
+      correction.setAttribute("aria-expanded",String(!panel.hidden&&panel.open||(!form.hidden&&mode==="correct")));
+      add.setAttribute("aria-expanded",String(!form.hidden&&mode==="add"));
+    };
+    const closeForm=()=>{form.hidden=true;sync()};
+    const openForm=kind=>{
+      if(!available())return;
+      if(!form.hidden&&mode===kind){closeForm();return;}
+      mode=kind;panel.open=false;
+      date.max=moscowDay();date.value=date.max;
+      byId("mn-dashboard-date-label").textContent=kind==="add"?"Дата добавляемой смены":"Дата для уточнения";
+      byId("mn-dashboard-date-submit").textContent=kind==="add"?"Добавить время":"Открыть день";
+      form.hidden=false;sync();date.focus({preventScroll:true});
+    };
+    correction.onclick=()=>{
+      if(!available())return;
+      if(!panel.hidden){
+        closeForm();panel.open=!panel.open;sync();
+      }else openForm("correct");
+    };
+    add.onclick=()=>openForm("add");
+    byId("mn-dashboard-date-cancel").onclick=()=>{closeForm();(mode==="add"?add:correction).focus({preventScroll:true})};
+    panel.addEventListener("toggle",sync);
+    const observer=new MutationObserver(sync);observer.observe(panel,{attributes:true,attributeFilter:["hidden"]});
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(opening||!available()||!date.reportValidity()||!validCalendarDay(date.value)||date.value>moscowDay())return;
+      const day=date.value,kind=mode;opening=true;
+      try{
+        if(!await openCalendarDay(day))return;
+        closeForm();selectDayPanel("fact",false);
+        if(kind==="add"){
+          // Use the existing, capability-checked action. If a day already
+          // has facts or an open shift, leave its normal fact editor visible.
+          const action=byId("day-details").querySelector(".day-add-fact");
+          if(action&&!action.disabled)action.click();
+        }
+      }finally{opening=false;}
+    };
+    analytics.onclick=()=>{
+      if(!available())return;
+      closeForm();panel.open=false;navigate("salary");
+      const details=byId("salary-analytics-details");if(details)details.open=true;
+      requestAnimationFrame(()=>query(".money-chart-section")?.scrollIntoView({block:"start",behavior:"instant"}));
+    };
+    form.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();closeForm();(mode==="add"?add:correction).focus()}});
+    document.addEventListener("visibilitychange",function dashboardVisibility(){if(document.hidden){closeForm();panel.open=false;sync()}});
+    new MutationObserver(()=>{if(document.body.dataset.page!=="home"||sessionLocked){closeForm();panel.open=false;sync()}}).observe(document.body,{attributes:true,attributeFilter:["data-page","data-session-locked"]});
+    sync();
+  }
+
   function paintHome(){
-    const active=state?.active,br=state?.break||{};
+    const active=state?.active,br=state?.break||{},context=homeDayContext();
+    paintHomeAtmosphere();
+    const card=query(".work-card");
+    card.classList.toggle("is-idle",!active);card.dataset.shiftState=active?"active":context.state;
+    text("idle-title",context.title);
+    const agenda=state?.agenda, today=agenda?.today||moscowDay();
+    const day=(agenda?.days||[]).find(row=>row.day===today);
+    const plan=agenda?.current_plan||(day?.status==="planned"?day:null);
+    const planVisible=!active&&context.state==="planned"&&plan&&/^\d{2}:\d{2}$/.test(plan.start||"")&&/^\d{2}:\d{2}$/.test(plan.end||"");
+    const planDay=plan?.day||today;
+    const validDay=validCalendarDay(planDay)&&validCalendarDay(today);
+    const endDay=validDay?new Date(Date.parse(planDay+"T12:00:00Z")+(plan?.next_day?86400000:0)).toISOString().slice(0,10):"";
+    const relativeDay=d=>d===today?"сегодня":d===new Date(Date.parse(today+"T12:00:00Z")+86400000).toISOString().slice(0,10)?"завтра":dateLabel(d);
+    byId("mn-plan-timeline").hidden=!planVisible||!validDay;
+    byId("mn-plan-status").hidden=!planVisible||!validDay;
+    card.classList.toggle("mn-planned",Boolean(planVisible&&validDay));
+    card.dataset.mnShift=active?(br.on_break?"break":"active"):planVisible&&validDay?(plan.next_day?"night":"day"):context.state;
+    const shiftIcon=card.querySelector(".mn-shift-heading>.ui-icon");
+    if(shiftIcon){
+      const shape=card.dataset.mnShift;
+      const paths=shape==="night"?'<path d="M20 15.4A9.3 9.3 0 0 1 8.6 3.8 9.4 9.4 0 1 0 20 15.4Z"/>':
+        shape==="day"?'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>':
+        shape==="completed"?'<circle cx="12" cy="12" r="9"/><path d="m7.5 12 3 3 6-6"/>':
+        shape==="off"?'<path d="M5 19Q3 7 20 4q0 14-15 15Zm0 0 10-10"/>':
+        '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>';
+      shiftIcon.innerHTML=paths;
+    }
+    if(planVisible&&validDay){
+      text("idle-title",plan.next_day?"Ночная смена":"Дневная смена");
+      text("mn-plan-start",plan.start);text("mn-plan-end",plan.end);
+      text("mn-start-caption","Начало · "+relativeDay(planDay));
+      text("mn-end-caption","Окончание · "+relativeDay(endDay));
+    }else{
+      text("mn-plan-start","");text("mn-plan-end","");
+      text("mn-start-caption","");text("mn-end-caption","");
+    }
+
     byId("live-time").hidden=!active;byId("idle-title").hidden=Boolean(active);query(".shift-meta").hidden=!active;
     const label=byId("shift-label");
     label.className="state-pill "+(!active?"off":br.on_break?"break":"");
     label.innerHTML="";append(label,"span","dot");
     append(label,"span","",!active?"Сейчас":br.on_break?"Идёт перерыв":"На работе");
-    text("shift-subtitle",!active?(connected&&!state.capabilities?.writes?"Отметь приход в чате — время появится здесь.":"Отметь приход — стандартный перерыв учтём автоматически."):
+    text("shift-subtitle",!active?(connected&&!state.capabilities?.writes?"Отметь приход в чате — время появится здесь.":context.subtitle):
          br.on_break?"Старый открытый перерыв нужно завершить перед уходом.":
-         "Время фиксируется сервером · Москва. Перерыв учтён по настройке.");
+         br.tracked?"Перерыв — по твоим отметкам.":"Перерыв учтём автоматически.");
     text("shift-start",active?new Intl.DateTimeFormat("ru-RU",{timeZone:"Europe/Moscow",hour:"2-digit",minute:"2-digit"}).format(new Date(active.start)):"—");
-    text("shift-break",!active?"—":br.tracked?(br.minutes+" мин · по отметкам"):(br.minutes??30)+" мин · автоматически");
+    text("shift-break",!active?"—":br.tracked?(br.minutes+" мин · по отметкам"):(br.minutes??30)+" мин · авто");
+    byId("shift-break").title=br.tracked?"Перерыв по фактическим отметкам":"Перерыв вычитается автоматически по настройке";
     const btn=byId("shift-action"), pause=byId("break-action");
     const readOnly=connected&&!state.capabilities?.writes;
     byId("view-only-banner").hidden=!readOnly;
+    byId("shift-subtitle").hidden=Boolean(planVisible&&validDay&&!readOnly);
     btn.textContent=pendingRequest?"Проверить сохранение":readOnly?"Запись временно недоступна":active?"Ушёл":"Пришёл";
+    if(!pendingRequest&&!readOnly&&!active){
+      const label=btn.textContent;
+      const icon=document.createElement("span");icon.className="mn-arrival-mark";icon.setAttribute("aria-hidden","true");
+      icon.innerHTML='<svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m7.5 12 3 3 6-6"/></svg>';
+      const separator=document.createElement("span");separator.className="mn-arrival-divider";separator.setAttribute("aria-hidden","true");
+      const copy=document.createElement("span");copy.textContent=label;
+      btn.replaceChildren(icon,separator,copy);
+    }
     btn.classList.toggle("leave",Boolean(active));
     btn.disabled=commandBusy||(!readOnly&&!pendingRequest&&Boolean(br.on_break));
     pause.disabled=commandBusy||Boolean(pendingRequest);
@@ -543,11 +850,13 @@
     byId("home-hours").setAttribute("aria-label",formatHours(sum.hours));
     text("home-shifts",sum.shifts+" "+plural(sum.shifts,["закрытая смена","закрытые смены","закрытых смен"]));
     text("home-money",money(sum.earned));
+    paintDashboardAverage();
     text("month-title-home",MONTHS[Number(currentMonth.slice(5))-1]+" "+currentMonth.slice(0,4)+" ›");
     text("today-date",new Intl.DateTimeFormat("ru-RU",{timeZone:"Europe/Moscow",day:"numeric",month:"long"}).format(new Date(serverNow())));
+    if(byId("home-today-plan"))byId("home-today-plan").disabled=loading||commandBusy||Boolean(pendingRequest);
     byId("alerts-preview").hidden=!state.issues.length;
     text("alerts-title",state.issues.length?"Нужно проверить":"Отметки в порядке");
-    text("alerts-summary",state.issues.length?state.issues.length+" записей требуют внимания":"Явных ошибок не найдено");
+    text("alerts-summary",state.issues.length?state.issues.length+" "+plural(state.issues.length,["запись требует внимания","записи требуют внимания","записей требуют внимания"]):"Явных ошибок не найдено");
     query("#alerts-preview .side-icon").textContent=state.issues.length?"!":"✓";
     const list=byId("recent-shifts");list.replaceChildren();
     const items=[...state.shifts].sort((a,b)=>b.day.localeCompare(a.day)).slice(0,2);
@@ -563,13 +872,11 @@
     paintLongShiftWarning();
   }
   function dkey(day){return currentMonth+"-"+pad(day);}
-  function changeMonth(step){
+  async function changeMonth(step){
     const [y,m]=currentMonth.split("-").map(Number);
     const date=new Date(Date.UTC(y,m-1+step,1));
     if(date.getUTCFullYear()<2000||date.getUTCFullYear()>2100){notify("Календарь доступен с 2000 по 2100 год.");return;}
-    currentMonth=date.getUTCFullYear()+"-"+pad(date.getUTCMonth()+1);
-    selectedDay=currentMonth+"-01";
-    reload();
+    return changeCalendarMonth(date.getUTCFullYear()+"-"+pad(date.getUTCMonth()+1));
   }
   function icsText(value){
     return String(value).replace(/\\/g,"\\\\").replace(/\r\n|\r|\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;");
@@ -597,64 +904,82 @@
     return new Date(instant).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
   }
   async function exportCalendar(){
-    if(!state||loading||commandBusy||bulkDraft)return;
-    const clock=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
-    const plans=(Array.isArray(state.plan)?state.plan:[])
-      .filter(p=>p?.status==="shift"&&/^\d{4}-\d{2}-\d{2}$/.test(p.day||"")&&clock.test(p.start||"")&&clock.test(p.end||""))
-      .sort((a,b)=>a.day.localeCompare(b.day));
+    if(calendarExportBusy||!state||state.month!==currentMonth||loading||commandBusy||pendingRequest||bulkDraft||sessionLocked||document.hidden)return;
+    const plans=calendarExportPlans();
     if(!plans.length){notify("В выбранном месяце нет плановых смен для экспорта.");return;}
-    const stamp=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
-    const lines=[
-      "BEGIN:VCALENDAR","PRODID:-//Moi Smeny//Shift Calendar//RU","VERSION:2.0",
-      "CALSCALE:GREGORIAN","METHOD:PUBLISH",
-      "X-WR-CALNAME:"+icsText("Мои смены — план "+currentMonth),
-      "X-WR-TIMEZONE:Europe/Moscow"
-    ];
-    for(const plan of plans){
-      let endDay=plan.day;
-      if(plan.end<=plan.start){
-        const next=new Date(plan.day+"T12:00:00Z");
-        next.setUTCDate(next.getUTCDate()+1);
-        endDay=next.toISOString().slice(0,10);
-      }
-      lines.push(
-        "BEGIN:VEVENT",
-        "UID:"+plan.day+"-planned@moi-smeny.local",
-        "DTSTAMP:"+stamp,
-        "DTSTART:"+moscowUtcStamp(plan.day,plan.start),
-        "DTEND:"+moscowUtcStamp(endDay,plan.end),
-        "SUMMARY:"+icsText("Рабочая смена (план)"),
-        "DESCRIPTION:"+icsText("Плановое время по Москве, не фактическая отметка. Календарь покажет его в часовом поясе устройства."),
-        "STATUS:TENTATIVE","TRANSP:OPAQUE","END:VEVENT"
-      );
-    }
-    lines.push("END:VCALENDAR");
-    const mime="text/calendar;charset=utf-8";
-    const content=lines.map(foldIcsLine).join("\r\n")+"\r\n";
-    const filename="moi-smeny-"+currentMonth+".ics";
-    const blob=new Blob([content],{type:mime});
-    if(typeof File==="function"&&typeof navigator.share==="function"){
-      const file=new File([content],filename,{type:mime});
-      try{
-        if(typeof navigator.canShare!=="function"||navigator.canShare({files:[file]})){
-          await navigator.share({files:[file],title:"График смен",text:"Плановые смены — "+currentMonth});
-          notify("График передан в меню «Поделиться»: "+plans.length+" "+plural(plans.length,["смена","смены","смен"])+".");
-          return;
+    const epoch=sessionLockEpoch,month=currentMonth,snapshot=state;
+    const current=()=>epoch===sessionLockEpoch&&!sessionLocked&&!document.hidden&&state===snapshot&&
+      state?.month===month&&currentMonth===month&&!loading&&!commandBusy&&!pendingRequest&&!bulkDraft;
+    calendarExportBusy=true;syncBulkControls();
+    try{
+      const stamp=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
+      const lines=[
+        "BEGIN:VCALENDAR","PRODID:-//Moi Smeny//Shift Calendar//RU","VERSION:2.0",
+        "CALSCALE:GREGORIAN","METHOD:PUBLISH",
+        "X-WR-CALNAME:"+icsText("Ритм — план "+month),
+        "X-WR-TIMEZONE:Europe/Moscow"
+      ];
+      for(const plan of plans){
+        let endDay=plan.day;
+        if(plan.end<=plan.start){
+          const next=new Date(plan.day+"T12:00:00Z");next.setUTCDate(next.getUTCDate()+1);
+          endDay=next.toISOString().slice(0,10);
         }
-      }catch(error){if(error?.name==="AbortError")return;}
-    }
-    const url=URL.createObjectURL(blob),link=document.createElement("a");
-    link.href=url;link.download=filename;link.hidden=true;
-    document.body.append(link);link.click();link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),30000);
-    notify("Файл .ics подготовлен: "+plans.length+" "+plural(plans.length,["плановая смена","плановые смены","плановых смен"])+". Импортируй его в календарь.");
+        lines.push(
+          "BEGIN:VEVENT","UID:"+plan.day+"-planned@moi-smeny.local","DTSTAMP:"+stamp,
+          "DTSTART:"+moscowUtcStamp(plan.day,plan.start),"DTEND:"+moscowUtcStamp(endDay,plan.end),
+          "SUMMARY:"+icsText("Рабочая смена (план)"),
+          "DESCRIPTION:"+icsText("Плановое время по Москве, не фактическая отметка. Календарь покажет его в часовом поясе устройства."),
+          "STATUS:TENTATIVE","TRANSP:OPAQUE","END:VEVENT"
+        );
+      }
+      lines.push("END:VCALENDAR");
+      const mime="text/calendar;charset=utf-8",content=lines.map(foldIcsLine).join("\r\n")+"\r\n";
+      const filename="moi-smeny-"+month+".ics",blob=new Blob([content],{type:mime});
+      if(typeof File==="function"&&typeof navigator.share==="function"&&typeof navigator.canShare==="function"){
+        const file=new File([content],filename,{type:mime});let shareable=false;
+        // Probe files alone: unsupported ShareData fields can otherwise be ignored.
+        try{shareable=navigator.canShare({files:[file]})===true;}catch(error){}
+        if(shareable){
+          try{
+            // Keep native sharing in the original click, without an earlier await.
+            await navigator.share({files:[file],title:"График смен",text:"Плановые смены — "+month});
+            if(current())notify("График передан в меню «Поделиться»: "+plans.length+" "+plural(plans.length,["смена","смены","смен"])+".");
+            return;
+          }catch(error){if(error?.name==="AbortError"||!current())return;}
+        }
+      }
+      // A late native-share failure must not download after a lock or navigation.
+      if(!current())return;
+      const url=URL.createObjectURL(blob),link=document.createElement("a");
+      try{
+        link.href=url;link.download=filename;link.hidden=true;
+        document.body.append(link);link.click();
+      }finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+      notify("Файл .ics подготовлен: "+plans.length+" "+plural(plans.length,["плановая смена","плановые смены","плановых смен"])+". Импортируй его в календарь.");
+    }catch(error){
+      if(current())notify("Не удалось подготовить файл календаря. Попробуй ещё раз.","error");
+    }finally{calendarExportBusy=false;syncBulkControls();}
+  }
+  function paintCalendarSelection(){
+    const button=byId("calendar-open-selected");if(!button)return;
+    const rows=dayRows(),row=rows.find(item=>item.day===selectedDay)||rows.find(item=>item.day===moscowDay())||rows[0];
+    const panel=byId("calendar-selection");if(panel)panel.hidden=!row||Boolean(bulkDraft);
+    if(!row)return;
+    button.dataset.day=row.day;button.disabled=loading||commandBusy||Boolean(pendingRequest)||sessionLocked;
+    text("calendar-selected-date",fullDayLabel(row.day));
+    const status=row.open?"Смена идёт":row.actual_off?"Фактически выходной":row.records.length?readPaidHours(row.hours)===null?"Время ещё не рассчитано":formatHours(row.hours)+" отработано":row.plan?.status==="off"?"Выходной по плану":row.plan?.status==="shift"?(row.plan.start||"—")+"–"+(row.plan.end||"—")+(row.plan.end<row.plan.start?" · следующий день":""):"План не задан";
+    text("calendar-selected-status",status);button.setAttribute("aria-label","Открыть "+fullDayLabel(row.day)+". "+status);
   }
   function paintCalendar(){
     paintBulk();
     const [y,m]=currentMonth.split("-").map(Number);
     text("calendar-month",MONTHS[m-1]+" "+y);
     const counts=byId("calendar-counts");counts.replaceChildren();
-    for(const [label,value] of [["Завершено смен",state.summary.shifts],["Рабочих по плану",state.plan.filter(p=>p.status==="shift").length],["Выходных",state.plan.filter(p=>p.status==="off").length]]){const chip=append(counts,"span");chip.append(document.createTextNode(label+": "));append(chip,"strong","",value);}
+    for(const [label,value] of [["Завершено смен",state.summary.shifts],["Рабочих по плану",state.plan.filter(p=>p.status==="shift").length],["Выходных по плану",state.plan.filter(p=>p.status==="off").length]]){
+      const item=append(counts,"span","calendar-count");append(item,"span","calendar-count-label",label);append(item,"strong","",value);
+    }
+    const totalHours=readPaidHours(state.summary.hours);text("calendar-overview-summary",state.summary.shifts+" "+plural(state.summary.shifts,["смена","смены","смен"])+(totalHours===null?"":" · "+formatHours(totalHours)));
     byId("month-jump").value=currentMonth;
     const grid=byId("calendar-grid"),focused=grid.contains(document.activeElement)?document.activeElement.dataset.day:null;grid.replaceChildren();
     const offset=(new Date(Date.UTC(y,m-1,1)).getUTCDay()+6)%7;
@@ -663,28 +988,49 @@
       const day=Number(row.day.slice(8)),plan=row.plan;
       const el=append(grid,"button",[
         row.actual_off?"actual-off":row.records.length?"worked":plan?.status==="shift"?"planned":plan?.status==="off"?"off":"",
-        row.day===moscowDay()?"today":"",row.day===selectedDay?"selected":"",plan?.status==="off"?"plan-off":plan?.status==="shift"?"plan-work":""
+        row.day===moscowDay()?"today":"",row.open?"is-active":"",row.day===selectedDay?"selected":"",plan?.status==="off"?"plan-off":plan?.status==="shift"?"plan-work":""
       ].join(" "));
       append(el,"span","",day);
       append(el,"span","day-weekday",["Вс","Пн","Вт","Ср","Чт","Пт","Сб"][new Date(row.day+"T12:00:00Z").getUTCDay()]);
-      append(el,"small","",row.actual_off?"вых.":row.hours!==null?shortPaidLabel(row.hours):row.open?"идёт":plan?.status==="shift"?(plan.start||"план"):plan?.status==="off"?"вых.":"");
+      const dayValue=append(el,"small","day-value",row.open?"идёт":row.actual_off?"—":row.hours!==null?shortPaidLabel(row.hours):row.records.length?"—":plan?.status==="shift"?(plan.start||"план"):plan?.status==="off"?"—":"");
+      if(row.hours!==null&&!row.open&&!row.actual_off)dayValue.title="Отработано: "+formatHours(row.hours);
+      else if(row.records.length&&!row.open)dayValue.title="Оплачиваемое время ещё не рассчитано";
+      else if(plan?.status==="shift"&&!row.open)dayValue.title="Начало смены по плану: "+(plan.start||"не указано");
       if(row.records.length&&plan)append(el,"small","day-plan-label",plan.status==="off"?"план: вых.":"план: раб.");
       el.setAttribute("aria-pressed",String(row.day===selectedDay));
       el.setAttribute("aria-label",day+" "+MONTHS[m-1]+" · "+row.status_label+(plan?" · план: "+(plan.status==="off"?"выходной":(plan.start||"рабочий")):" · план не задан"));
       el.dataset.day=row.day;
-      el.setAttribute("aria-label",fullDayLabel(row.day)+" · "+row.status_label+(row.hours!==null?" · "+formatHours(row.hours):"")+(row.records.some(r=>r.office_estimated)?" · расчёт по офису":"")+(state.deleted_shifts?.some(r=>r.day===row.day)?" · есть удалённые смены":"")+(plan?" · план: "+(plan.status==="off"?"выходной":(plan.start||"рабочий")):" · план не задан"));
+      el.setAttribute("aria-label",fullDayLabel(row.day)+" · "+row.status_label+(row.hours!==null?" · "+formatHours(row.hours):row.records.length&&!row.open?" · оплачиваемое время не рассчитано":"")+(row.records.some(r=>r.office_estimated)?" · расчёт по офису":"")+(state.deleted_shifts?.some(r=>r.day===row.day)?" · есть удалённые смены":"")+(plan?" · план: "+(plan.status==="off"?"выходной":(plan.start||"рабочий")):" · план не задан"));
       if(row.day===moscowDay())el.setAttribute("aria-current","date");
       if(bulkDraft){
         const picked=bulkDraft.days.has(row.day);
-        el.classList.toggle("bulk-picked",picked);el.disabled=row.day<moscowDay();
+        el.classList.toggle("bulk-picked",picked);el.disabled=bulkInteractionBlocked()||bulkContextStale()||row.day<moscowDay();
         el.setAttribute("aria-pressed",String(picked));
         el.setAttribute("aria-label",(picked?"Выбрано · ":"Выбрать · ")+el.getAttribute("aria-label"));
         if(picked)append(el,"i","selection-tick","✓").setAttribute("aria-hidden","true");
       }
       el.onclick=()=>bulkDraft?toggleBulkDay(row.day):showDay(row.day);
     }
-    restoreCalendarTabStop(focused);
-    paintDay();
+    restoreCalendarTabStop(focused);paintCalendarSelection();
+    paintCalendarNavigation();paintDay();
+  }
+  // Store renderers in memory; financial values are never copied into DOM attributes.
+  const dayMoneyRenderers=new WeakMap();
+  function bindDayMoney(node,render){
+    dayMoneyRenderers.set(node,render);node.dataset.dayMoney="true";
+    node.textContent=render();return node;
+  }
+  function dayMoneyLine(parent,name,value,suffix=""){
+    const row=append(parent,"div","detail-line");append(row,"span","",name);
+    return bindDayMoney(append(row,"strong"),()=>money(value)+suffix);
+  }
+  function syncDayPrivacy(){
+    const sheet=byId("day-sheet");
+    for(const node of sheet.querySelectorAll("[data-day-money]")){
+      const render=dayMoneyRenderers.get(node);if(render)node.textContent=render();
+    }
+    // Day forms edit dates, times, minutes and notes. Preserve their input nodes.
+    sheet.classList.remove("privacy-locked");byId("day-privacy-lock").hidden=true;
   }
   function line(parent,name,value){
     const el=append(parent,"div","detail-line");
@@ -696,74 +1042,212 @@
   // A selection is a local draft. Only the existing owner-confirmed chat route writes.
   let bulkDraft=null;
   function bulkRevision(){return state?.plan_editor?.batch_revision||"";}
-  function leaveBulk(){bulkDraft=null;paintBulk();if(state)paintCalendar();}
-  function beginBulk(){
-    if(!state||commandBusy||pendingRequest)return;
-    if(bulkDraft){leaveBulk();return;}
-    bulkDraft={month:state.month,days:new Set(),status:"shift",start:"16:00",end:"02:00",revision:bulkRevision()};
-    setCalendarMode("calendar");paintCalendar();paintBulk();
+  let bulkLeaving=false,calendarExportBusy=false;
+  function bulkNeedsDiscard(){
+    return Boolean(bulkDraft&&(bulkDraft.days.size||bulkDraft.status!=="shift"||bulkDraft.start!=="16:00"||bulkDraft.end!=="02:00"));
+  }
+  function validBulkDate(value){
+    if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+    const date=new Date(value+"T12:00:00Z");
+    return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
+  }
+  function bulkMonthBounds(month){
+    if(!/^(?:20\d{2}|2100)-(?:0[1-9]|1[0-2])$/.test(month||""))return null;
+    const [year,number]=month.split("-").map(Number),first=month+"-01";
+    const last=new Date(Date.UTC(year,number,0)).toISOString().slice(0,10),today=moscowDay();
+    return {first,last,min:first<today?today:first,past:last<today};
+  }
+  function bulkContextStale(){
+    return Boolean(bulkDraft&&(!state||state.month!==bulkDraft.month||currentMonth!==bulkDraft.month||
+      connected&&bulkDraft.revision!==bulkRevision()));
+  }
+  function bulkInteractionBlocked(){return commandBusy||Boolean(pendingRequest)||sessionLocked||document.hidden||bulkLeaving;}
+  function canEditBulk(){return Boolean(bulkDraft&&!bulkInteractionBlocked()&&!bulkContextStale());}
+  function calendarExportPlans(){
+    return (Array.isArray(state?.plan)?state.plan:[])
+      .filter(plan=>plan?.status==="shift"&&validBulkDate(plan.day)&&plan.day.slice(0,7)===state?.month&&
+        validClock(plan.start||"")&&validClock(plan.end||""))
+      .sort((a,b)=>a.day.localeCompare(b.day));
+  }
+  function syncBulkControls(){
+    const locked=bulkInteractionBlocked(),draft=bulkDraft,stale=bulkContextStale();
+    const bounds=bulkMonthBounds(state?.month||currentMonth),editable=Boolean(draft&&!locked&&!stale);
+    const toggle=byId("bulk-toggle");
+    if(toggle)toggle.disabled=locked||!state||(!draft&&(loading||!bounds||bounds.past));
+    const fields=byId("bulk-fields");if(fields)fields.disabled=locked;
+    for(const type of ["shift","off","unset"]){const button=byId("bulk-"+type);if(button)button.disabled=!editable;}
+    for(const key of ["start","end"]){const input=byId("bulk-"+key);if(input)input.disabled=!editable||draft?.status!=="shift";}
+    document.querySelectorAll("[data-bulk-preset]").forEach(button=>button.disabled=!editable);
+    for(const id of ["bulk-range-start","bulk-range-end","bulk-range-mode","bulk-range-add"]){
+      const control=byId(id);if(control)control.disabled=!editable;
+    }
+    const clear=byId("bulk-clear");if(clear)clear.disabled=!editable||!draft?.days.size;
+    const cancel=byId("bulk-cancel");if(cancel)cancel.disabled=locked;
+    const configure=byId("bulk-configure");if(configure)configure.disabled=locked;
+    if(draft){
+      const today=moscowDay();
+      document.querySelectorAll("#calendar-grid [data-day]").forEach(button=>{
+        button.disabled=locked||stale||button.dataset.day<today||button.dataset.day.slice(0,7)!==draft.month;
+      });
+      // A refresh can rebuild the grid while a confirmation is open. Restore its
+      // controls and one keyboard tab stop after that confirmation finishes.
+      restoreCalendarTabStop();
+    }
+    const submit=byId("bulk-submit");
+    if(submit)submit.disabled=!editable||!draft.days.size||[...draft.days].some(day=>!validBulkDate(day)||day<moscowDay()||day.slice(0,7)!==draft.month);
+    const exportButton=byId("calendar-export");
+    if(exportButton){
+      const exportable=calendarExportPlans().length>0;
+      exportButton.disabled=calendarExportBusy||Boolean(draft)||loading||commandBusy||Boolean(pendingRequest)||sessionLocked||document.hidden||state?.month!==currentMonth||!exportable;
+      exportButton.setAttribute("aria-busy",String(calendarExportBusy));
+      exportButton.textContent=calendarExportBusy?"Подготовка…":"Экспорт .ics";
+      exportButton.title=exportable?"Экспортирует только плановые смены; фактические отметки не меняются.":"В выбранном месяце нет плановых смен.";
+    }
+  }
+  function ensureBulkSelectionTools(){
+    if(!byId("bulk-quick-selection")&&byId("bulk-form")){
+      const details=document.createElement("details");details.id="bulk-quick-selection";details.className="bulk-quick-selection";
+      append(details,"summary","","Выбрать период");
+      append(details,"p","plan-note","Добавь все даты периода, только будни или выходные. Уже выбранные даты сохранятся.");
+      const fields=append(details,"div","calendar-range-fields");
+      for(const [key,label] of [["start","С даты"],["end","По дату"]]){
+        const caption=append(fields,"label","",label),input=append(caption,"input");
+        input.type="date";input.id="bulk-range-"+key;input.autocomplete="off";
+        input.oninput=()=>{
+          if(!canEditBulk()){paintBulk();return;}
+          bulkDraft[key==="start"?"rangeStart":"rangeEnd"]=input.value;bulkDraft.rangeFeedback="";
+          text("bulk-range-feedback","");
+        };
+      }
+      const caption=append(fields,"label","","Какие дни"),mode=append(caption,"select");mode.id="bulk-range-mode";
+      for(const [value,label] of [["all","Все дни"],["weekdays","Будни"],["weekends","Выходные"]]){
+        const option=append(mode,"option","",label);option.value=value;
+      }
+      mode.onchange=()=>{
+        if(!canEditBulk()){paintBulk();return;}
+        bulkDraft.rangeMode=mode.value;bulkDraft.rangeFeedback="";text("bulk-range-feedback","");
+      };
+      const actions=append(details,"div","calendar-range-actions"),add=append(actions,"button","small-switch","Добавить даты");
+      add.id="bulk-range-add";add.type="button";add.onclick=addBulkRange;
+      append(details,"p","plan-note","Будни — пн–пт, выходные — сб–вс. Праздники не учитываются.");
+      const feedback=append(details,"p","plan-note");feedback.id="bulk-range-feedback";
+      feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");feedback.setAttribute("aria-atomic","true");
+      byId("bulk-form").before(details);
+    }
+    if(!byId("bulk-configure")&&byId("bulk-hint")){
+      const button=document.createElement("button");button.id="bulk-configure";button.type="button";button.className="small-switch";
+      button.textContent="Настроить ↓";button.hidden=true;button.setAttribute("aria-controls","bulk-editor");
+      button.onclick=()=>{
+        if(!bulkDraft||bulkInteractionBlocked())return;
+        const heading=byId("bulk-count");heading.tabIndex=-1;heading.focus({preventScroll:true});
+        byId("bulk-editor").scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+      };
+      byId("bulk-hint").after(button);
+    }
+  }
+  async function leaveBulk(force=false){
+    if(!bulkDraft)return true;
+    if(bulkInteractionBlocked()||!byId("modal").hidden)return false;
+    const draft=bulkDraft,epoch=sessionLockEpoch;bulkLeaving=true;syncBulkControls();
+    try{
+      if(!force&&bulkNeedsDiscard()&&!await modal("Отменить выбор дат?",
+        (draft.days.size?"Выбрано дат: "+draft.days.size+". ":"")+"Настройки расписания ещё не сохранены. Выбор и введённое время будут сброшены."))return false;
+      if(bulkDraft!==draft||epoch!==sessionLockEpoch||commandBusy||pendingRequest||sessionLocked||document.hidden)return false;
+      bulkDraft=null;if(state)paintCalendar();else paintBulk();syncClosingConfirmation();
+      byId("bulk-toggle")?.focus({preventScroll:true});return true;
+    }finally{bulkLeaving=false;syncBulkControls();}
+  }
+  async function beginBulk(){
+    if(!state||bulkInteractionBlocked()||!byId("modal").hidden)return false;
+    if(bulkDraft)return leaveBulk();
+    const bounds=bulkMonthBounds(state.month);
+    if(loading||state.month!==currentMonth||!bounds||bounds.past){
+      notify("Для прошедшего месяца меняй план в карточке нужного дня.");return false;
+    }
+    if(connected&&!state.plan_editor?.supports_batch)return false;
+    bulkDraft={month:state.month,days:new Set(),status:"shift",start:"16:00",end:"02:00",revision:bulkRevision(),
+      rangeStart:bounds.min,rangeEnd:bounds.last,rangeMode:"all",rangeFeedback:""};
+    setCalendarMode("calendar");paintCalendar();return true;
   }
   function toggleBulkDay(day){
-    if(commandBusy||pendingRequest||!bulkDraft||day<moscowDay()||day.slice(0,7)!==bulkDraft.month)return;
+    if(!canEditBulk()||!validBulkDate(day)||day<moscowDay()||day.slice(0,7)!==bulkDraft.month)return;
     if(bulkDraft.days.has(day))bulkDraft.days.delete(day);else bulkDraft.days.add(day);
-    if(!bulkDraft.days.size)bulkDraft.revision=bulkRevision();
-    paintCalendar();
+    bulkDraft.rangeFeedback="";paintCalendar();syncClosingConfirmation();
     byId("calendar-grid").querySelector(`[data-day="${day}"]`)?.focus({preventScroll:true});
   }
+  function addBulkRange(){
+    if(!canEditBulk())return;
+    const draft=bulkDraft,start=draft.rangeStart,end=draft.rangeEnd,mode=draft.rangeMode;
+    const feedback=message=>{draft.rangeFeedback=message;text("bulk-range-feedback",message);};
+    if(!validBulkDate(start)||!validBulkDate(end)){feedback("Укажи существующие даты начала и конца периода.");return;}
+    if(start.slice(0,7)!==draft.month||end.slice(0,7)!==draft.month){feedback("Выбирай даты только в текущем месяце календаря.");return;}
+    if(start<moscowDay()||end<moscowDay()){feedback("Прошедшие даты нельзя добавлять в массовый выбор.");return;}
+    if(start>end){feedback("Дата начала должна быть не позже даты окончания.");return;}
+    if(!["all","weekdays","weekends"].includes(mode)){feedback("Выбери, какие дни добавить.");return;}
+    let added=0,matched=0;
+    for(const date=new Date(start+"T12:00:00Z");date.toISOString().slice(0,10)<=end;date.setUTCDate(date.getUTCDate()+1)){
+      const weekday=date.getUTCDay(),weekend=weekday===0||weekday===6;
+      if(mode==="weekdays"&&weekend||mode==="weekends"&&!weekend)continue;
+      const day=date.toISOString().slice(0,10);matched++;
+      if(!draft.days.has(day)){draft.days.add(day);added++;}
+    }
+    feedback(matched?(added?"Добавлено дат: "+added+". Всего выбрано: "+draft.days.size+".":"Все подходящие даты уже выбраны."):
+      "В этом периоде нет выбранных дней недели. Текущий выбор сохранён.");
+    paintCalendar();syncClosingConfirmation();
+  }
   function paintBulk(){
-    if(bulkDraft&&state?.month!==bulkDraft.month)bulkDraft=null;
-    const enabled=!connected||Boolean(state?.plan_editor?.supports_batch);
-    byId("bulk-toggle").hidden=!enabled;
-    byId("bulk-toggle").setAttribute("aria-pressed",String(Boolean(bulkDraft)));
-    text("bulk-toggle",bulkDraft?"Отменить выбор":"Выбрать дни");
-    byId("bulk-editor").hidden=!bulkDraft;
-    text("bulk-hint",bulkDraft?"Выбрано дат: "+bulkDraft.days.size:"Один график для нескольких дат");
-    ["month-prev","month-next","month-jump","month-today","mode-table"].forEach(id=>{byId(id).disabled=Boolean(bulkDraft);});
-    const exportButton=byId("calendar-export");
-    const clock=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
-    const exportable=(state?.plan||[]).some(p=>p?.status==="shift"&&/^\d{4}-\d{2}-\d{2}$/.test(p.day||"")&&clock.test(p.start||"")&&clock.test(p.end||""));
-    exportButton.disabled=Boolean(bulkDraft)||loading||commandBusy||!exportable;
-    exportButton.title=exportable?"Экспортирует только плановые смены; фактические отметки не меняются.":"В выбранном месяце нет плановых смен.";
-    if(!bulkDraft)return;
-    const draft=bulkDraft;
-    if(!draft.days.size)draft.revision=bulkRevision();
+    ensureBulkSelectionTools();
+    const enabled=!connected||Boolean(state?.plan_editor?.supports_batch),draft=bulkDraft;
+    const bounds=bulkMonthBounds(state?.month||currentMonth),past=Boolean(bounds?.past);
+    byId("bulk-toggle").hidden=!enabled&&!draft;
+    byId("bulk-toggle").setAttribute("aria-pressed",String(Boolean(draft)));
+    text("bulk-toggle",draft?"Отменить выбор":"Выбрать дни");
+    byId("bulk-toggle").title=past&&!draft?"Прошедший план можно изменить в карточке дня.":"Выбрать несколько дат для одного расписания.";
+    byId("bulk-editor").hidden=!draft;
+    text("bulk-hint",draft?"Выбрано дат: "+draft.days.size:past?"Прошедший план меняется в карточке дня":"Один график для нескольких дат");
+    const configure=byId("bulk-configure");
+    if(configure){configure.hidden=!draft?.days.size;configure.setAttribute("aria-label","Настроить план для "+(draft?.days.size||0)+" дат");}
+    if(!draft){syncBulkControls();return;}
+    const mismatch=state?.month!==draft.month||currentMonth!==draft.month;
+    const stale=bulkContextStale(),expired=[...draft.days].some(day=>day<moscowDay());
     text("bulk-count",draft.days.size?"Выбрано: "+draft.days.size+" "+plural(draft.days.size,["дата","даты","дат"]):"Нажми нужные даты в календаре");
-    text("bulk-dates",[...draft.days].sort().map(d=>d.slice(8)+"."+d.slice(5,7)).join(" · "));
+    text("bulk-dates",[...draft.days].sort().map(day=>day.slice(8)+"."+day.slice(5,7)).join(" · "));
     for(const type of ["shift","off","unset"])byId("bulk-"+type).setAttribute("aria-pressed",String(draft.status===type));
-    const working=draft.status==="shift";
-    byId("bulk-times").hidden=!working;
-    byId("bulk-start").disabled=byId("bulk-end").disabled=!working;
-    if(document.activeElement!==byId("bulk-start"))byId("bulk-start").value=draft.start;
-    if(document.activeElement!==byId("bulk-end"))byId("bulk-end").value=draft.end;
+    const working=draft.status==="shift";byId("bulk-times").hidden=!working;
+    for(const key of ["start","end"]){const input=byId("bulk-"+key);if(document.activeElement!==input||bulkInteractionBlocked())input.value=draft[key];}
     text("bulk-preview",working?`${draft.start}–${draft.end}${draft.end<draft.start?" · уход на следующий день":""}`:draft.status==="off"?"Выходной для выбранных дат":"План будет снят. Это не выходной и не удаление смен.");
-    const stale=connected&&draft.revision!==bulkRevision();
-    text("bulk-error",stale?"График изменился. Отмени выбор, обнови данные и выбери даты заново.":"");
-    byId("bulk-submit").disabled=!draft.days.size||stale;
+    text("bulk-error",mismatch?"Выбор сохранён для "+draft.month+". Месяц изменился: отмени этот выбор перед новым планированием.":
+      stale?"График изменился. Отмени выбор, обнови данные и выбери даты заново.":expired?"Одна из выбранных дат уже прошла. Сбрось выбор и добавь будущие даты.":"");
     text("bulk-submit",directPlans()?"Сохранить выбранные дни":connected?"Проверить в чате →":"Проверить выбор");
     text("bulk-note",directPlans()?"Меняется только план. Перед сохранением покажем все выбранные даты.":"Меняется только план. Сохранение — после проверки в чате.");
-    lockPlanControls();
-    const recoveryFields=byId("recovery-fields");if(recoveryFields)recoveryFields.disabled=commandBusy||Boolean(pendingRequest);
-    byId("bulk-clear").disabled=!draft.days.size;
+    const rangeBounds=bulkMonthBounds(draft.month);
+    for(const [key,value] of [["start",draft.rangeStart],["end",draft.rangeEnd]]){
+      const input=byId("bulk-range-"+key);if(!input)continue;
+      input.min=rangeBounds?.min||"";input.max=rangeBounds?.last||"";
+      if(document.activeElement!==input||bulkInteractionBlocked())input.value=value||"";
+    }
+    if(byId("bulk-range-mode"))byId("bulk-range-mode").value=draft.rangeMode||"all";
+    text("bulk-range-feedback",draft.rangeFeedback||"");
+    lockPlanControls();syncBulkControls();
   }
   async function submitBulk(event){
-    event.preventDefault();if(!bulkDraft)return;
+    event.preventDefault();if(!bulkDraft||bulkInteractionBlocked()||!byId("modal").hidden)return;
     const draft=bulkDraft,error=byId("bulk-error");error.textContent="";
+    if(bulkContextStale()){error.textContent="График или месяц изменился. Отмени выбор и открой нужный месяц заново.";return;}
     if(!draft.days.size){error.textContent="Сначала выбери даты.";return;}
+    if(!["shift","off","unset"].includes(draft.status)){error.textContent="Выбери тип плана для этих дней.";return;}
     if(draft.status==="shift"&&(!validClock(draft.start)||!validClock(draft.end)||draft.start===draft.end)){
       error.textContent="Укажи разное время начала и окончания.";return;
     }
-    if([...draft.days].some(day=>day<moscowDay()||day.slice(0,7)!==draft.month)){
-      error.textContent="Одна из дат уже прошла. Выбери дни заново.";return;
+    if([...draft.days].some(day=>!validBulkDate(day)||day<moscowDay()||day.slice(0,7)!==draft.month)){
+      error.textContent="Проверь даты: нужны существующие дни этого месяца, начиная с сегодняшнего.";return;
     }
     if(!connected){error.textContent="Выбор проверен. Это демонстрация — ничего не сохранено.";return;}
     if(!state||!fresh||loading||!navigator.onLine){error.textContent="Нет актуального соединения. Обнови данные.";return;}
-    if(directPlans()){
-      if(draft.month!==state.month||draft.revision!==bulkRevision()){error.textContent="График изменился. Обнови календарь.";return;}
-      await saveBulkHere(draft);return;
-    }
+    if(directPlans()){await saveBulkHere(draft);return;}
     const username=state.plan_editor?.bot_username||"";
     if(!/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(username)||!tg?.openTelegramLink){error.textContent="Переход в чат сейчас недоступен.";return;}
-    if(draft.month!==state.month||! /^[a-f0-9]{24}$/.test(draft.revision)||draft.revision!==bulkRevision()){
+    if(!/^[a-f0-9]{24}$/.test(draft.revision)){
       error.textContent="График изменился. Выбери дни заново; ничего не сохранено.";return;
     }
     // Arithmetic avoids signed bitwise overflow on the 31st day.
@@ -773,30 +1257,36 @@
     const payload=`b_${draft.month.replace("-","")}_${mask}_${code}_${start}_${end}_${draft.revision}`;
     if(payload.length>64){error.textContent="Не удалось подготовить выбор.";return;}
     try{tg.openTelegramLink(`https://t.me/${username}?start=${payload}`);tg.close?.();}
-    catch(e){error.textContent="Переход не выполнен. План не сохранён.";}
+    catch(error){error.textContent="Переход не выполнен. План не сохранён.";}
   }
   function validClock(value){return /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value);}
   byId("bulk-toggle").onclick=beginBulk;
-  byId("bulk-cancel").onclick=leaveBulk;
-  byId("bulk-clear").onclick=()=>{if(bulkDraft){bulkDraft.days.clear();paintCalendar();}};
+  byId("bulk-cancel").onclick=()=>leaveBulk();
+  byId("bulk-clear").onclick=()=>{
+    if(!canEditBulk())return;bulkDraft.days.clear();bulkDraft.rangeFeedback="";paintCalendar();syncClosingConfirmation();
+  };
   byId("bulk-form").onsubmit=submitBulk;
-  for(const type of ["shift","off","unset"])byId("bulk-"+type).onclick=()=>{if(bulkDraft){bulkDraft.status=type;paintBulk();}};
-  for(const key of ["start","end"])byId("bulk-"+key).oninput=e=>{if(bulkDraft){bulkDraft[key]=e.target.value;paintBulk();}};
+  for(const type of ["shift","off","unset"])byId("bulk-"+type).onclick=()=>{
+    if(!canEditBulk())return;bulkDraft.status=type;paintBulk();syncClosingConfirmation();
+  };
+  for(const key of ["start","end"])byId("bulk-"+key).oninput=event=>{
+    if(!canEditBulk()){paintBulk();return;}bulkDraft[key]=event.target.value;paintBulk();syncClosingConfirmation();
+  };
   document.querySelectorAll("[data-bulk-preset]").forEach(button=>button.onclick=()=>{
-    if(!bulkDraft)return;[bulkDraft.start,bulkDraft.end]=button.dataset.bulkPreset.split("/");bulkDraft.status="shift";paintBulk();
+    if(!canEditBulk())return;
+    const clocks=button.dataset.bulkPreset?.split("/");if(clocks?.length!==2||!clocks.every(validClock)||clocks[0]===clocks[1])return;
+    [bulkDraft.start,bulkDraft.end]=clocks;bulkDraft.status="shift";paintBulk();syncClosingConfirmation();
   });
 
   function paintPlanEditor(box,row){
     const section=append(box,"section","calendar-plan");
-    if(box.tagName!=="DETAILS")append(section,"h3","","График на день");
-    const oldLabel=row.plan?(row.plan.status==="off"?"Выходной":(row.plan.start||"—")+"–"+(row.plan.end||"—")):"Не задан";
-    if(box.tagName!=="DETAILS")append(section,"p","plan-current","Сейчас в плане: "+oldLabel);
+    if(box.id!=="day-panel-plan"&&box.tagName!=="DETAILS")append(section,"h3","","План смены");
     const editor=state.plan_editor||{},revision=editor.revisions?.[row.day]||"";
     const historical=row.day<moscowDay();
     if(historical&&connected&&!editor.supports_past_plan){
       append(section,"p","plan-note","Обнови кабинет: редактирование прошедшего плана пока недоступно в этой версии сервера.");return;
     }
-    if(historical)append(section,"p","plan-history-note","Прошедшая дата. Можно уточнить план — реальные часы и начисления останутся прежними.");
+    if(historical)append(section,"p","plan-history-note","Прошедшая дата: здесь можно уточнить только график.");
     if(!planDraft||planDraft.day!==row.day||(!planDraft.dirty&&planDraft.revision!==revision)){
       planDraft={day:row.day,status:row.plan?.status||(!connected||editor.supports_unset?"unset":"shift"),start:row.plan?.start||"16:00",end:row.plan?.end||"02:00",revision,dirty:false};
     }
@@ -804,33 +1294,80 @@
     const form=append(section,"form","plan-form");form.id="plan-form";
     const fields=append(form,"fieldset");fields.id="plan-fields";fields.disabled=commandBusy||Boolean(pendingRequest);
     const choices=append(fields,"div","segmented plan-choices");choices.setAttribute("role","group");choices.setAttribute("aria-label","Тип дня по плану");
-    const work=append(choices,"button","","Рабочий"),off=append(choices,"button","","Выходной");
+    const work=append(choices,"button","","Смена"),off=append(choices,"button","","Выходной");
     work.type=off.type="button";work.id="plan-work";off.id="plan-off";
-    const unset=append(choices,"button","","Не задан");unset.type="button";unset.id="plan-unset";
+    const unset=append(choices,"button","","Без плана");unset.type="button";unset.id="plan-unset";
     unset.hidden=connected&&!editor.supports_unset;
     const times=append(fields,"div","plan-times");times.id="plan-times";
     const startLabel=append(times,"label","","Начало"),start=append(startLabel,"input");
     start.type="time";start.id="plan-start";start.value=draft.start;start.required=true;start.step="60";
     const endLabel=append(times,"label","","Окончание"),end=append(endLabel,"input");
     end.type="time";end.id="plan-end";end.value=draft.end;end.required=true;end.step="60";
+    const timeConnector=append(times,"span","plan-time-connector","→");timeConnector.setAttribute("aria-hidden","true");
+    const templates=append(times,"details","plan-template-tools");templates.id="plan-template-tools";append(templates,"summary","","Быстрые интервалы");
+    const presets=append(templates,"div","plan-presets");presets.id="plan-presets";
+    presets.setAttribute("role","group");presets.setAttribute("aria-label","Быстро выбрать время по плану");
+    append(presets,"span","plan-presets-label sr-only","Шаблоны времени");
+    const presetButton=(label,value)=>{const button=append(presets,"button","small-switch",label);button.type="button";button.dataset.planPreset=value;button.setAttribute("aria-pressed","false");return button;};
+    const early=presetButton("07–16","07:00/16:00"),
+          daytime=presetButton("09–18","09:00/18:00"),
+          late=presetButton("12–21","12:00/21:00"),
+          overnight=presetButton("16–02","16:00/02:00"),
+          night=presetButton("21–08","21:00/08:00");
+    const fixedPresets=[early,daytime,late,overnight,night];
+    // Only an earlier, valid work PLAN in the loaded month can provide times.
+    const previousPlan=(Array.isArray(state.plan)?state.plan:[]).filter(plan=>{
+      if(!plan||plan.status!=="shift"||typeof plan.day!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(plan.day)||
+        plan.day>=row.day||plan.day.slice(0,7)!==state.month||row.day.slice(0,7)!==state.month||
+        !validClock(plan.start)||!validClock(plan.end)||plan.start===plan.end)return false;
+      const date=new Date(plan.day+"T12:00:00Z");return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===plan.day;
+    }).sort((left,right)=>right.day.localeCompare(left.day))[0];
+    const previous=previousPlan?presetButton("Из предыдущего плана","previous"):null;
+    if(previous)previous.id="plan-use-previous";
+    const source=append(times,"p","plan-note plan-source");source.id="plan-source";source.setAttribute("role","status");
     const preview=append(fields,"p","plan-preview");preview.id="plan-preview";preview.setAttribute("aria-live","polite");
-    const note=append(fields,"p","plan-note","Только эта дата. Фактические смены и начисления не изменятся.");
+    const note=append(fields,"p","plan-note","План не меняет фактические часы и начисления.");
     const error=append(fields,"p","plan-error");error.id="plan-error";error.setAttribute("role","alert");
     const submit=append(fields,"button","main-action",directPlans()?"Сохранить план":connected?"Продолжить в чат →":"Проверить выбор");submit.type="submit";submit.id="plan-submit";
-    append(fields,"p","plan-note",directPlans()?"Подтверждение появится здесь, без перехода в чат.":connected?"Сохранение — после подтверждения в чате.":"Демо: выбор не сохраняется.");
+    if(!directPlans())append(fields,"p","plan-note",connected?"Сохранение — после подтверждения в чате.":"Демо: выбор не сохраняется.");
     const refresh=()=>{
       work.setAttribute("aria-pressed",String(draft.status==="shift"));off.setAttribute("aria-pressed",String(draft.status==="off"));
       unset.setAttribute("aria-pressed",String(draft.status==="unset"));
       times.hidden=draft.status!=="shift";start.disabled=end.disabled=times.hidden;
       const overnight=draft.end<draft.start;
-      preview.textContent=draft.status==="unset"?"План будет снят. Это не выходной; фактические смены сохранятся.":draft.status==="off"?"Выбрано: выходной":`Выбрано: ${draft.start}–${draft.end}${overnight?" · уход на следующий день":""}`;
-      error.textContent="";
+      const validRange=validClock(draft.start)&&validClock(draft.end)&&draft.start!==draft.end;
+      const clockMinutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3));
+      const duration=validRange?(clockMinutes(draft.end)-clockMinutes(draft.start)+1440)%1440:null;
+      preview.textContent=draft.status==="unset"?"План не задан. Это не отметка выходного.":draft.status==="off"?"Выходной по плану":validRange?
+        "По плану: "+formatHours(duration/60)+(overnight?" · окончание на следующий день":""):"Укажи время начала и окончания.";
+      for(const button of fixedPresets){
+        button.setAttribute("aria-pressed",String(draft.status==="shift"&&
+          button.dataset.planPreset===draft.start+"/"+draft.end));
+      }
+      preview.dataset.longShift=String(draft.status==="shift"&&validRange&&duration>16*60);
+      if(draft.status==="shift"&&validRange&&duration>16*60){
+        preview.textContent+=" · Проверь: интервал больше 16 часов.";
+      }
+      byId("day-sheet").dataset.scene=daySceneFor(row,draft);
+      error.textContent="";paintDayDraftIndicator();
     };
     work.onclick=()=>{draft.status="shift";draft.dirty=true;refresh();};
     off.onclick=()=>{draft.status="off";draft.dirty=true;refresh();};
     unset.onclick=()=>{draft.status="unset";draft.dirty=true;refresh();};
-    start.oninput=()=>{draft.start=start.value;draft.dirty=true;refresh();};
-    end.oninput=()=>{draft.end=end.value;draft.dirty=true;refresh();};
+    const usePreset=(nextStart,nextEnd,sourceDay="")=>{
+      if(commandBusy||pendingRequest||sessionLocked||draft.status!=="shift")return;
+      draft.start=nextStart;draft.end=nextEnd;draft.dirty=true;
+      start.value=nextStart;end.value=nextEnd;refresh();
+      source.textContent=sourceDay?"Из плана на "+localDateLabel(sourceDay):"";
+    };
+    early.onclick=()=>usePreset("07:00","16:00");
+    daytime.onclick=()=>usePreset("09:00","18:00");
+    late.onclick=()=>usePreset("12:00","21:00");
+    overnight.onclick=()=>usePreset("16:00","02:00");
+    night.onclick=()=>usePreset("21:00","08:00");
+    if(previous)previous.onclick=()=>usePreset(previousPlan.start,previousPlan.end,previousPlan.day);
+    start.oninput=()=>{draft.start=start.value;draft.dirty=true;source.textContent="";refresh();};
+    end.oninput=()=>{draft.end=end.value;draft.dirty=true;source.textContent="";refresh();};
     form.onsubmit=async event=>{
       event.preventDefault();error.textContent="";
       if(draft.status==="shift"&&(!/^\d{2}:\d{2}$/.test(draft.start)||!/^\d{2}:\d{2}$/.test(draft.end)||draft.start===draft.end)){
@@ -885,8 +1422,10 @@
     b.setAttribute("aria-label","Перерывы и расчёт смены "+dateLabel(row.day)+", приход "+item.start);
   }
   async function openBreaks(item,row){
-    if(commandBusy||pendingRequest){notify("Сначала проверь предыдущее сохранение.");return;}
-    breakPanel={sid:item.id,item,row,data:null,dirty:false,busy:false};actualDraft=null;recoveryDraft=null;planDraft=null;
+    if(byId("day-sheet").hidden||row?.day!==selectedDay)return;
+    const context=await confirmDayTransition();
+    if(!context||!dayContextCurrent(context))return;
+    breakPanel={sid:item.id,item,row,data:null,dirty:false,busy:false};actualDraft=null;recoveryDraft=null;planDraft=null;syncClosingConfirmation();
     if(toastTask)clearTimeout(toastTask);byId("toast").hidden=true;
     await loadBreaks();
   }
@@ -920,6 +1459,7 @@
   }
   function renderBreaks(){
     const panel=breakPanel;if(!panel)return;
+    rememberFactEditor("breaks");
     const box=byId("day-details");box.replaceChildren();
     const root=append(box,"section","break-panel");root.id="break-panel";
     breakButton(root,"‹ К смене",backFromBreaks,"text-button break-back");
@@ -934,7 +1474,7 @@
         line(sum,"От прихода до ухода",exactDuration(data.gross_seconds));
         line(sum,"Вычтено на перерывы",data.deducted_minutes+" мин");
         line(sum,"Оплачиваемое время",exactDuration(data.paid_seconds));
-        line(sum,"За эту смену",money(data.earnings));
+        dayMoneyLine(sum,"За эту смену",data.earnings);
       }else{line(sum,"Смена открыта","С "+breakClock(data.start));line(sum,"Завершённые перерывы в расчёте",data.deducted_minutes+" мин");}
       const mode=data.mode==="total_only"?"Перерыв вычтен автоматически по настройке либо указан общей суммой. Это предварительное значение, не измеренный отдых. После офисного табеля его можно уточнить.":data.mode==="manual_override"?"Общая сумма была уточнена вручную и отличается от интервалов. При правке ниже покажем новый расчёт.":"Вычитается сумма записанных интервалов. Каждый неполный интервал округляется вверх до минуты.";
       append(root,"p","plan-note break-mode",mode);
@@ -997,28 +1537,94 @@
     finally{if(breakPanel===panel)panel.busy=false;lockBreakControls();}
   }
 
+  // Day panels only hide/show their existing DOM: an unsaved plan survives browsing facts.
+  function paintDayDraftIndicator(){
+    const tab=byId("day-tab-plan");if(!tab)return;
+    const dirty=Boolean(planDraft?.dirty&&planDraft.day===selectedDay);
+    tab.dataset.dirty=String(dirty);
+    tab.setAttribute("aria-label","План"+(dirty?", есть несохранённые изменения":"")+". "+(byId("day-tab-plan-status")?.textContent||""));
+    const hint=byId("day-plan-draft-note");if(hint)hint.hidden=!dirty||byId("day-details").dataset.panel!=="fact";
+  }
+  function selectDayPanel(mode,focus=false,initial=false){
+    if(!["plan","fact"].includes(mode))return false;
+    if(!initial&&(sessionLocked||document.hidden||commandBusy||pendingRequest||dayTransitionBusy||!byId("modal").hidden))return false;
+    const plan=byId("day-panel-plan"),fact=byId("day-panel-fact");if(!plan||!fact)return false;
+    for(const name of ["plan","fact"]){
+      const active=name===mode,tab=byId("day-tab-"+name),panel=byId("day-panel-"+name);
+      tab.setAttribute("aria-selected",String(active));tab.tabIndex=active?0:-1;panel.hidden=!active;
+    }
+    byId("day-details").dataset.panel=mode;byId("day-sheet").dataset.panel=mode;paintDayDraftIndicator();
+    if(focus)byId("day-tab-"+mode).focus({preventScroll:true});
+    return true;
+  }
+  function rememberFactEditor(kind){
+    byId("day-details").dataset.panel="fact";
+    byId("day-sheet").dataset.dayEditor=kind;
+  }
+  function daySceneFor(row,plan=row.plan){
+    if(plan?.status==="off"||row.actual_off)return "off";
+    if(plan?.status==="shift"&&typeof plan.start==="string"&&
+      typeof plan.end==="string"&&plan.end<plan.start)return "night";
+    if(row.day<moscowDay()&&!row.open)return "past";
+    if(row.day>moscowDay()&&plan?.status!=="shift")return "future";
+    return "work";
+  }
   function paintDay(){
     if((actualDraft||recoveryDraft||breakPanel)&&!byId("day-sheet").hidden)return;
     if(!byId("day-sheet").hidden&&planDraft?.dirty&&planDraft.day===selectedDay&&byId("plan-form"))return;
     const box=byId("day-details"),sameDay=box.dataset.day===selectedDay;
-    const planWasOpen=sameDay&&Boolean(byId("day-plan-disclosure")?.open);
-    box.replaceChildren();box.dataset.day=selectedDay;
+    const sameView=sameDay&&!byId("day-sheet").hidden;
+    const previousPanel=sameView?box.dataset.panel:null;
+    const restoreTab=sameDay&&document.activeElement?.getAttribute("role")==="tab"&&box.contains(document.activeElement);
+    const extraWasOpen=sameView&&Boolean(byId("day-extra")?.open);
+    box.replaceChildren();box.dataset.day=selectedDay;byId("day-sheet").dataset.dayEditor="overview";
     text("day-heading",selectedDay.slice(8)+"."+selectedDay.slice(5,7)+"."+selectedDay.slice(0,4));
     const row=dayRows().find(r=>r.day===selectedDay);
     if(!row)return;
-    const pager=append(box,"nav","day-browse");pager.setAttribute("aria-label","Соседние дни");
-    for(const [step,label,id] of [[-1,"‹ Предыдущий","day-prev"],[1,"Следующий ›","day-next"]]){
-      const button=append(pager,"button","small-switch",label);button.type="button";button.id=id;
+    byId("day-sheet").dataset.scene=daySceneFor(row);
+    const weekday=byId("day-weekday");if(weekday)weekday.textContent=new Intl.DateTimeFormat("ru-RU",{weekday:"long",timeZone:"UTC"}).format(new Date(row.day+"T12:00:00Z"));
+    // Old cached HTML has no header arrows; keep it functional while new assets arrive.
+    let pager=null;
+    if(!byId("day-prev")||!byId("day-next")){
+      pager=append(box,"nav","day-browse");pager.setAttribute("aria-label","Соседние дни");
+    }
+    for(const [step,label,id] of [[-1,"Предыдущий день","day-prev"],[1,"Следующий день","day-next"]]){
+      let button=byId(id);if(!button){button=append(pager,"button","small-switch",step<0?"‹":"›");button.id=id;}
+      button.type="button";button.setAttribute("aria-label",label);button.title=label;
       button.disabled=Boolean(pendingRequest)||commandBusy||loading||(step<0&&row.day==="2000-01-01")||(step>0&&row.day==="2100-12-31");button.onclick=()=>browseDay(step);
     }
-    const historical=row.day<moscowDay(),factsFirst=historical||row.records.length>0||row.actual_off;
+    const savedPlan=!row.plan||row.plan.status==="unset"?"Не задан":row.plan.status==="off"?"Выходной":(row.plan.start||"—")+"–"+(row.plan.end||"—");
+    const tabs=append(box,"div","day-tabs");tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","План и фактическое время");
+    for(const [mode,label,status] of [["plan","План",savedPlan],["fact","Факт",row.open?"Смена идёт":row.actual_off?"Выходной отмечен":row.records.length?"Есть отметки":"Нет отметок"]]){
+      const tab=append(tabs,"button","day-tab");tab.id="day-tab-"+mode;tab.type="button";tab.setAttribute("role","tab");tab.setAttribute("aria-controls","day-panel-"+mode);
+      append(tab,"span","day-tab-title",label);const note=append(tab,"span","day-tab-status",status);note.id="day-tab-"+mode+"-status";
+      tab.onclick=()=>selectDayPanel(mode);
+    }
+    tabs.addEventListener("keydown",event=>{
+      const tab=event.target.closest('[role="tab"]');if(!tab||!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+      event.preventDefault();const mode=event.key==="Home"?"plan":event.key==="End"?"fact":tab.id==="day-tab-plan"?"fact":"plan";selectDayPanel(mode,true);
+    });
+    const draftHint=append(box,"p","day-plan-draft-note","В плане есть несохранённые изменения. Можно вернуться и продолжить.");draftHint.id="day-plan-draft-note";draftHint.hidden=true;
+    const planPanel=append(box,"section","day-panel");planPanel.id="day-panel-plan";planPanel.setAttribute("role","tabpanel");planPanel.setAttribute("aria-labelledby","day-tab-plan");
+    const factPanel=append(box,"section","day-panel");factPanel.id="day-panel-fact";factPanel.setAttribute("role","tabpanel");factPanel.setAttribute("aria-labelledby","day-tab-fact");
+    const summary=append(factPanel,"section","day-summary");summary.id="day-summary";summary.setAttribute("aria-label","Кратко о дне");
+    // A future plan is already visible in its editor. Do not repeat it in an empty payroll card.
+    summary.hidden=!row.records.length&&!row.actual_off&&!row.open;
+    const fact=row.open?"Смена идёт":row.actual_off?"Выходной отмечен":row.records.length?row.records.map(item=>(item.start||"—")+"–"+(item.end||"…")+(item.next_day&&row.records.length>1?" (следующий день)":"")).join(" · "):"Фактических отметок пока нет";
+    const knownHours=readPaidHours(row.hours)!==null;
+    for(const [id,label,value] of [["hours",row.open&&knownHours?"Закрытая часть":"Оплачиваемое время",knownHours?formatHours(Number(row.hours)):"Пока не рассчитано"],["plan","План",savedPlan],["fact","Факт",fact]]){
+      const item=append(summary,"div","day-summary-item day-summary-"+id);append(item,"span","day-summary-label",label);const valueNode=append(item,"strong","",value);valueNode.id="day-summary-"+id;
+      if(id==="hours")item.hidden=!knownHours;
+      if(id==="plan"&&row.plan?.status==="shift"&&row.plan.end<row.plan.start)append(item,"small","day-summary-note","Окончание на следующий день");
+      if(id==="fact"&&!row.open&&row.records.length===1&&row.records[0].next_day)append(item,"small","day-summary-note","Уход на следующий день");
+    }
     const renderFacts=()=>{
-      const facts=append(box,"section","day-facts");facts.setAttribute("aria-label","Фактические смены");
+      const facts=append(factPanel,"section","day-facts");facts.setAttribute("aria-label","Фактические смены");
       if(!row.records.length){
-        append(facts,"h3","",row.actual_off?"Факт дня":"Фактическая смена");
-        append(facts,"p",row.actual_off?"actual-off-status":"muted",row.actual_off?"Фактически выходной · 0 рабочих часов":"Фактических отметок за этот день нет.");
+        append(facts,"h3","",row.actual_off?"День отдыха":"Отметок пока нет");
+        append(facts,"p",row.actual_off?"actual-off-status":"muted",row.actual_off?"Фактически выходной · 0 рабочих часов":row.day>moscowDay()?"Фактическое время появится после отметки прихода.":"Добавь фактическое время, если работал в этот день.");
         if(row.day<=moscowDay()&&(!row.actual_off||!row.archived_shifts)){
-          const add=append(facts,"button","secondary-action day-add-fact","Добавить фактическую смену →");
+          const add=append(facts,"button","secondary-action day-add-fact","Добавить время работы");
           add.type="button";add.onclick=()=>!connected||state.capabilities?.actual_edits?openActualEditor(null,row):openChatDestination("day",row.day);
         }
       }
@@ -1029,15 +1635,16 @@
         line(record,"Уход",(item.end||"Не отмечен")+(item.next_day?" · +1 день":""));
         line(record,"Перерыв в записи",item.break_minutes+" мин");
         if(item.end){
-          line(record,"Оплачиваемое время",formatHours(item.hours));
-          if(item.rate!==undefined)line(record,"Ставка на эту дату",money(item.rate)+"/ч");
-          line(record,"Начислено за смену",money(item.earnings));
+          const paidKnown=readPaidHours(item.hours)!==null;
+          line(record,"Оплачиваемое время",paidKnown?formatHours(Number(item.hours)):"Не рассчитано");
+          if(item.rate!==undefined)dayMoneyLine(record,"Ставка на эту дату",item.rate,"/ч");
+          dayMoneyLine(record,"Начислено за смену",item.earnings);
         }
-        const edit=append(record,"button","secondary-action day-fact-edit",item.end?"Исправить фактическую смену →":!connected||state.capabilities?.actual_edits?"Уточнить уход":"Уточнить уход в чате →");
+        const edit=append(record,"button","secondary-action day-fact-edit",item.end?"Изменить время":!connected||state.capabilities?.actual_edits?"Уточнить уход":"Уточнить уход в чате →");
         edit.type="button";
         edit.onclick=()=>!connected||state.capabilities?.actual_edits?openActualEditor(item,row):item.end&&state.plan_editor?.supports_exact_correction?
           openChatDestination("fix",{day:row.day,id:item.id}):openChatDestination("day",row.day);
-        append(record,"p","plan-note",!connected?"Демонстрация: форму можно посмотреть, реальные записи не меняются.":state.capabilities?.actual_edits?"Приход, уход и перерыв исправляются здесь. Изменения влияют на начисления и сохраняются в журнале.":item.end?"Приход, уход и перерыв. Изменение часов влияет на начисления; сохранение — после проверки в чате.":"Открытая смена исправляется отдельно от расписания.");
+        append(record,"p","plan-note",!connected?"Демонстрация: форму можно посмотреть, реальные записи не меняются.":state.capabilities?.actual_edits?"Изменение фактического времени влияет на начисление.":item.end?"Приход, уход и перерыв. Изменение часов влияет на начисления; сохранение — после проверки в чате.":"Открытая смена исправляется отдельно от расписания.");
         paintBreakEntry(record,row,item);
         paintRecoveryControls(record,row,item);
         if(item.office_estimated)append(record,"p","plan-history-note","Расчётная смена по офисному фото. Приход и уход приблизительные; это не отметка устройства.");
@@ -1047,28 +1654,24 @@
       paintActualOffActions(facts,row);
       paintDeletedShifts(facts,row);
     };
-    if(factsFirst){
-      renderFacts();
-      const disclosure=append(box,"details","disclosure day-plan-disclosure");disclosure.id="day-plan-disclosure";disclosure.open=planWasOpen;
-      const summary=append(disclosure,"summary");summary.id="day-plan-toggle";
-      append(summary,"strong","","Изменить план");
-      append(summary,"span","plan-current",row.plan?(row.plan.status==="off"?"Сейчас: выходной":"Сейчас: "+(row.plan.start||"—")+"–"+(row.plan.end||"—")):"Сейчас: не задан");
-      paintPlanEditor(disclosure,row);
-    }else{paintPlanEditor(box,row);renderFacts();}
-    paintOfficePhoto(box,row);
-    const officeBox=append(box,"details","day-more");
-    append(officeBox,"summary","","Сверка с офисом");
-    if(row.office_hours===null)append(officeBox,"div","detail-source","Офисные часы не подтверждены. Это не нулевой табель и не расхождение.");
+    paintPlanEditor(planPanel,row);renderFacts();
+    const extra=append(box,"details","day-extra");extra.id="day-extra";extra.open=extraWasOpen;
+    append(extra,"summary","","История и сверка");
+    paintOfficePhoto(extra,row);
+    const officeBox=append(extra,"section","day-office");append(officeBox,"h3","","Часы офиса");
+    if(row.office_hours===null)append(officeBox,"p","detail-source","Офисные часы пока не подтверждены.");
     else{
       line(officeBox,"Подтверждено офисом",formatHours(row.office_hours));
       if(row.delta_hours!==null)line(officeBox,"Личные − офис",signedMinutes(row.delta_hours));
       else append(officeBox,"p","muted",row.open?"Сравнение после завершения смены.":"Для сравнения нужна личная отметка.");
     }
-    const history=append(box,"button","secondary-action day-history-link","История этого дня");history.type="button";history.onclick=()=>openActivity(row.day);
+    const history=append(extra,"button","secondary-action day-history-link","История этого дня");history.type="button";history.onclick=()=>openActivity(row.day);
     if(connected&&!(state.capabilities?.actual_edits&&directPlans())){
-      const btn=append(box,"button","text-button day-edit-link","Открыть этот день в чате →");
-      btn.onclick=()=>openChatDestination("day",row.day);
+      const btn=append(extra,"button","text-button day-edit-link","Открыть этот день в чате →");btn.onclick=()=>openChatDestination("day",row.day);
     }
+    const factsFirst=row.day<moscowDay()||row.records.length>0||row.actual_off||row.open;
+    selectDayPanel(["plan","fact"].includes(previousPanel)?previousPanel:factsFirst?"fact":"plan",restoreTab,true);
+    paintCalendarNavigation();
   }
 
   function paintSalary(){
@@ -1081,13 +1684,17 @@
     text("salary-received",!amountsVisible?money(sum.received):hasReceived?money(sum.received):"Пока нет");
     query(".received-card p").textContent=!amountsVisible?"Сумма скрыта":hasReceived?"Внесённые поступления":"Поступлений за этот месяц пока нет";
     const cashflowBalance=Number(sum.total||0)-Number(sum.received||0);
-    text("salary-balance-label",!amountsVisible?"Сумма скрыта":cashflowBalance>0.01?"Ещё не получено":cashflowBalance< -0.01?(Number(sum.received)>0?"Получено сверх начисленного":"Корректировки выше начислений"):"Начисления и поступления совпадают");
+    text("salary-balance-label",!amountsVisible?"Разница":cashflowBalance>0.01?"Осталось получить":cashflowBalance< -0.01?(Number(sum.received)>0?"Сверх начисленного":"Корректировки выше начислений"):"Разница");
     text("salary-balance",money(Math.abs(cashflowBalance)));
     const receivedShare=Number(sum.total)>0?Math.round(Number(sum.received||0)/Number(sum.total)*100):0;
     const progress=Math.max(0,Math.min(100,receivedShare));
     byId("cashflow-progress-fill").style.width=amountsVisible?progress+"%":"0%";
-    byId("cashflow-progress-track").setAttribute("aria-valuenow",amountsVisible?String(progress):"0");
-    text("cashflow-progress-label",!amountsVisible?"Суммы скрыты":Number(sum.total)>0?"Получено "+receivedShare+"% от начисленного":"Нет начислений для сравнения");
+    const progressTrack=byId("cashflow-progress-track");
+    progressTrack.setAttribute("aria-valuenow",amountsVisible?String(progress):"0");
+    const progressLabel=!amountsVisible?"Суммы скрыты":Number(sum.total)>0?"Получено "+receivedShare+"% от начисленного":"Нет начислений для сравнения";
+    progressTrack.setAttribute("aria-valuetext",progressLabel);
+    progressTrack.dataset.balanceState=!amountsVisible?"private":cashflowBalance>0.01?"remaining":cashflowBalance< -0.01?"over":"matched";
+    text("cashflow-progress-label",progressLabel);
     text("cashflow-earned-label","Начислено: "+money(sum.total));
     text("cashflow-note",!amountsVisible?"Покажи суммы, чтобы увидеть соотношение.":Number(sum.total)<=0&&Number(sum.received)>0?"Поступления записаны, но начислений за выбранный месяц пока нет.":cashflowBalance>0.01?"Разница рассчитана как начислено с корректировками минус поступления за этот месяц.":cashflowBalance< -0.01?"Поступления за месяц превышают начисления. Это сверка записей, не банковский баланс.":"Начисления и внесённые поступления совпадают.");
     text("salary-bonuses",money((extra.bonus||0)+(extra.allowance||0)));
@@ -1101,7 +1708,7 @@
       append(card,"strong","",money(total));
       append(card,"small","",formatHours(period.hours)+" · начислено за часы и корректировки");
       append(card,"small","period-paid","Получено: "+money(received));
-      append(card,"small","period-balance",(difference>0.01?"Осталось: ":difference< -0.01?"Сверх начисленного: ":"Сверено: ")+money(Math.abs(difference)));
+      append(card,"small","period-balance",(!amountsVisible?"Разница: ":difference>0.01?"Осталось: ":difference< -0.01?"Сверх начисленного: ":"Сверено: ")+money(Math.abs(difference)));
     });
     const rates=byId("rate-breakdown");rates.replaceChildren();
     for(const rate of state.rates||[]){
@@ -1128,6 +1735,12 @@
   }
   function paintReview(){
     const box=byId("issue-list");box.replaceChildren();
+    text("more-records-status",state.issues.length?state.issues.length+" "+plural(state.issues.length,["запись требует внимания","записи требуют внимания","записей требуют внимания"]):"Всё в порядке");
+    const records=byId("more-records");
+    if(records){
+      if(state.issues.length>Number(records.dataset.issueCount||0))records.open=true;
+      records.dataset.issueCount=String(state.issues.length);
+    }
     if(!state.issues.length)append(box,"div","issue good","В выбранном месяце явных ошибок в личных отметках не найдено.");
     const office=state.office_status||{};
     // Keep earlier office data available without repeatedly prompting for a new tabель.
@@ -1208,16 +1821,20 @@
     if(sessionLocked||sessionLockMinutes===0)return;
     sessionLockTimer=setTimeout(()=>{sessionLockTimer=null;lockSession("idle");},sessionLockMinutes*60000);
   }
-  function lockSession(reason="idle"){
-    if(sessionLocked||(sessionLockMinutes===0&&!securityEnabled))return;
-    sessionLockFocus=document.activeElement;
-    sessionLocked=true;clearSessionLockTimer();setAmountsVisible(false);
-    if(securityEnabled)securityToken="";
-    stopPhoneMotion("Датчик приостановлен, пока кабинет заблокирован.","Пауза");
-    if(!byId("modal").hidden)byId("modal-cancel").click();
-    byId("session-lock-reason").textContent=reason==="background"?"Кабинет приостановлен после сворачивания Telegram.":
-      reason==="startup"?"Подтверди доступ к защищённому кабинету.":
-      reason==="expired"?"Сеанс разблокировки истёк. Подтверди доступ заново.":
+  function securityAttemptCurrent(epoch){
+    return epoch===sessionLockEpoch&&!document.hidden;
+  }
+  function clearSecurityInputs(){
+    for(const id of ["pin-unlock-form","security-recovery-form","pin-setup-form","pin-change-form","pin-disable-form"]){
+      byId(id)?.reset();
+    }
+  }
+  function paintSessionLock(){
+    if(!sessionLocked)return;
+    byId("session-lock-reason").textContent=sessionLockReason==="background"?"Кабинет приостановлен после сворачивания Telegram.":
+      sessionLockReason==="startup"?"Подтверди доступ к защищённому кабинету.":
+      sessionLockReason==="expired"?"Сеанс разблокировки истёк. Подтверди доступ заново.":
+      sessionLockReason==="manual"?"Кабинет заблокирован. Подтверди доступ, чтобы продолжить.":
       "Кабинет приостановлен после отсутствия активности.";
     byId("session-unlock").hidden=securityEnabled;
     byId("pin-unlock-form").hidden=!securityEnabled;
@@ -1226,28 +1843,60 @@
     byId("session-lock-help").textContent=securityEnabled?
       "Введи PIN или используй биометрию. Суммы и запросы к серверу защищены до разблокировки.":
       "Денежные суммы останутся скрытыми. Чтобы продолжить, нажми кнопку ниже.";
-    byId("pin-unlock-feedback").textContent="";
     byId("session-lock").hidden=false;
     document.body.dataset.sessionLocked="true";
     query("main").inert=true;byId("day-sheet").inert=true;byId("workspace-sheet").inert=true;
-    if(securityEnabled){byId("pin-unlock-code").value="";byId("pin-unlock-code").focus();}
-    else byId("session-unlock").focus();
+    if(securityRecoveryContinuation){
+      securityFeedback("Восстановление было приостановлено. Повтори тот же код восстановления, чтобы продолжить.",true);
+    }
   }
-  async function unlockSession(){
-    if(!sessionLocked||(securityEnabled&&!securityToken))return;
-    sessionLocked=false;clearSessionLockTimer();
-    if(phonePrivacyPrefs.autoVisibility||phonePrivacyPrefs.shake){phonePose=null;phonePoseCandidate=null;phonePoseSince=0;await ensurePhoneMotion(false);}
-    byId("session-lock").hidden=true;document.body.dataset.sessionLocked="false";
-    const day=byId("day-sheet"),workspace=byId("workspace-sheet");
-    day.inert=false;workspace.inert=false;query("main").inert=!day.hidden||!workspace.hidden;
-    scheduleSessionLock();
-    if(connected&&navigator.onLine&&!pendingRequest&&day.hidden&&workspace.hidden)await reload();
-    else if(state)paint();
-    if(!workspace.hidden){if(sessionLockFocus?.isConnected&&sessionLockFocus.closest("#workspace-sheet"))sessionLockFocus.focus();else byId("workspace-heading").focus();}
-    else if(!day.hidden){if(sessionLockFocus?.isConnected&&sessionLockFocus.closest("#day-sheet"))sessionLockFocus.focus();else byId("day-heading").focus();}
-    else if(sessionLockFocus?.isConnected)sessionLockFocus.focus();
-    else byId("shift-action").focus();
-    notify("Кабинет открыт. Суммы скрыты до отдельного действия или жеста.");
+  function lockSession(reason="idle"){
+    // This must happen even if the overlay is already open or its idle timer is off.
+    sessionLockEpoch++;clearSecurityInputs();clearWorkspaceReport();
+    if(!sessionLocked&&sessionLockMinutes===0&&!securityEnabled)return;
+    if(!sessionLocked)sessionLockFocus=document.activeElement;
+    sessionLocked=true;sessionLockReason=reason;clearSessionLockTimer();setAmountsVisible(false);if(byId("mn-schedule-content"))setScheduleDrawer(false);
+    securityToken="";
+    text("pin-recovery-code","");byId("pin-recovery-card").hidden=true;
+    stopPhoneMotion("Датчик приостановлен, пока кабинет заблокирован.","Пауза");
+    if(!byId("modal").hidden)byId("modal-cancel").click();
+    byId("pin-unlock-feedback").textContent="";
+    paintSessionLock();
+    if(!document.hidden){
+      if(securityEnabled)byId("pin-unlock-code").focus();
+      else byId("session-unlock").focus();
+    }
+  }
+  async function unlockSession(epoch=sessionLockEpoch){
+    if(sessionUnlocking||!sessionLocked||!securityAttemptCurrent(epoch)||(securityEnabled&&!securityToken))return false;
+    sessionUnlocking=true;clearSessionLockTimer();
+    try{
+      if(phonePrivacyPrefs.autoVisibility||phonePrivacyPrefs.shake){
+        phonePose=null;phonePoseCandidate=null;phonePoseSince=0;
+        await ensurePhoneMotion(false);
+      }
+      // The lock remains intact while a device capability is being initialized.
+      if(!securityAttemptCurrent(epoch)||!sessionLocked||(securityEnabled&&!securityToken)){
+        if(sessionLocked)stopPhoneMotion("Датчик приостановлен, пока кабинет заблокирован.","Пауза");
+        return false;
+      }
+      sessionLocked=false;
+      byId("session-lock").hidden=true;document.body.dataset.sessionLocked="false";
+      const day=byId("day-sheet"),workspace=byId("workspace-sheet");
+      day.inert=false;workspace.inert=false;query("main").inert=!day.hidden||!workspace.hidden;
+      scheduleSessionLock();
+      if(connected&&navigator.onLine&&!pendingRequest&&day.hidden&&workspace.hidden)await reload();
+      else if(state)paint();
+      // A new lock during reload owns the overlay and keyboard focus.
+      if(!securityAttemptCurrent(epoch)||sessionLocked||(securityEnabled&&!securityToken))return false;
+      securityRecoveryContinuation=null;revealRecoveryCode();
+      if(!workspace.hidden){if(sessionLockFocus?.isConnected&&sessionLockFocus.getClientRects().length&&sessionLockFocus.closest("#workspace-sheet"))sessionLockFocus.focus();else byId("workspace-heading").focus();}
+      else if(!day.hidden){if(sessionLockFocus?.isConnected&&sessionLockFocus.getClientRects().length&&sessionLockFocus.closest("#day-sheet"))sessionLockFocus.focus();else byId("day-heading").focus();}
+      else if(sessionLockFocus?.isConnected&&sessionLockFocus.getClientRects().length)sessionLockFocus.focus();
+      else byId("shift-action").focus();
+      notify("Кабинет открыт. Суммы скрыты до отдельного действия или жеста.");
+      return true;
+    }finally{sessionUnlocking=false;}
   }
   function securityFeedback(message,unlock=false){
     text(unlock?"pin-unlock-feedback":"account-security-feedback",message);
@@ -1260,17 +1909,24 @@
     text("account-security-status",!connected?"Настройка доступна только в авторизованном Telegram.":
       !securityChecked?"Проверяем сервер…":securityEnabled?
       "PIN защищает API и доступ к кабинету; биометрия может заменять PIN на этом устройстве.":
-      "Отключено. Можно добавить PIN из 6 цифр и отпечаток / Face ID.");
+      "Дополнительный PIN из 4 цифр пока выключен. Можно включить его и биометрию.");
     const bioButton=byId("security-biometric-enable");
     bioButton.disabled=!tg?.BiometricManager;
     bioButton.textContent="Подключить биометрию";
     if(!tg?.BiometricManager)text("security-biometric-status","Доступно в официальном Telegram на устройстве с биометрией.");
+    paintSessionLock();
+  }
+  function revealRecoveryCode(){
+    if(!securityRecoveryCode||sessionLocked||document.hidden||(securityEnabled&&!securityToken))return;
+    text("pin-recovery-code",securityRecoveryCode);
+    const card=byId("pin-recovery-card"),newlyShown=card.hidden;
+    card.hidden=false;
+    if(newlyShown)notify("PIN настроен. Сохрани одноразовый код восстановления в разделе «Ещё».");
   }
   function showRecoveryCode(code){
     if(!/^[a-f0-9]{32}$/.test(code||""))return;
-    text("pin-recovery-code",code);
-    byId("pin-recovery-card").hidden=false;
-    notify("PIN настроен. Сохрани одноразовый код восстановления в разделе «Ещё».");
+    securityRecoveryCode=code;
+    revealRecoveryCode();
   }
   async function telegramBiometric(){
     const manager=tg?.BiometricManager;
@@ -1295,80 +1951,112 @@
     return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");
   }
   async function enableBiometric(){
-    if(!securityEnabled||!securityToken||securityBusy)return;
+    if(!securityEnabled||!securityToken||securityBusy||sessionLocked||document.hidden)return;
+    const epoch=sessionLockEpoch;
     securityBusy=true;
+    let bio=null,nativeSaved=false,registered=false;
     try{
-      const bio=await telegramBiometric();
+      bio=await telegramBiometric();
+      if(!securityAttemptCurrent(epoch)||sessionLocked)return;
       if(!bio){securityFeedback("Биометрия недоступна в этом Telegram или на устройстве.");return;}
       if(!bio.isAccessGranted){
         const allowed=await new Promise(resolve=>{
-          try{bio.requestAccess({reason:"Разблокировка кабинета «Мои смены»"},resolve);}
+          try{bio.requestAccess({reason:"Разблокировка кабинета «Ритм»"},resolve);}
           catch(error){resolve(false);}
         });
+        if(!securityAttemptCurrent(epoch)||sessionLocked)return;
         if(!allowed){securityFeedback("Доступ к биометрии не разрешён. PIN продолжает работать.");return;}
       }
       const device_id=await biometricDevice(bio);
+      if(!securityAttemptCurrent(epoch)||sessionLocked)return;
       if(!device_id){securityFeedback("Не удалось определить безопасный идентификатор устройства.");return;}
       const raw=crypto.getRandomValues(new Uint8Array(32));
       const token=Array.from(raw,x=>x.toString(16).padStart(2,"0")).join("");
-      const saved=await new Promise(resolve=>{
+      nativeSaved=await new Promise(resolve=>{
         try{bio.updateBiometricToken(token,result=>resolve(Boolean(result)));}
         catch(error){resolve(false);}
       });
-      if(!saved){securityFeedback("Telegram не подтвердил защищённое хранение ключа.");return;}
-      try{
-        await securityPost({action:"biometric_add",device_id,token});
-      }catch(error){
-        try{bio.updateBiometricToken("",()=>{});}catch(e){}
-        throw error;
-      }
+      if(!securityAttemptCurrent(epoch)||sessionLocked)return;
+      if(!nativeSaved){securityFeedback("Telegram не подтвердил защищённое хранение ключа.");return;}
+      await securityPost({action:"biometric_add",device_id,token});
+      registered=true;
+      if(!securityAttemptCurrent(epoch)||sessionLocked)return;
       securityFeedback("Биометрия включена на этом телефоне. PIN остаётся запасным способом.");
       text("security-biometric-status","Отпечаток / Face ID подключён для этого устройства.");
       byId("security-biometric-enable").textContent="Обновить биометрический ключ";
-    }catch(error){securityFeedback(error.message);}
-    finally{securityBusy=false;}
+    }catch(error){if(securityAttemptCurrent(epoch)&&!sessionLocked)securityFeedback(error.message);}
+    finally{
+      if(nativeSaved&&!registered){try{bio?.updateBiometricToken("",()=>{});}catch(e){}}
+      securityBusy=false;
+    }
   }
   async function unlockWithBiometric(){
-    if(!securityEnabled||securityBusy)return;
+    if(!securityEnabled||securityBusy||!sessionLocked||document.hidden)return false;
+    const epoch=sessionLockEpoch;
     securityBusy=true;
     try{
       const bio=await telegramBiometric();
+      if(!securityAttemptCurrent(epoch)||!sessionLocked)return false;
       if(!bio||!bio.isAccessGranted||!bio.isBiometricTokenSaved){
-        securityFeedback("Биометрия не настроена на этом устройстве. Используй PIN.","unlock");
-        return;
+        securityFeedback("Биометрия не настроена на этом устройстве. Используй PIN.",true);
+        return false;
       }
       const device_id=await biometricDevice(bio);
+      if(!securityAttemptCurrent(epoch)||!sessionLocked)return false;
       if(!device_id)throw Error("Устройство не предоставляет биометрический идентификатор.");
       const result=await new Promise(resolve=>{
-        try{bio.authenticate({reason:"Разблокировать «Мои смены»"},(ok,token)=>resolve({ok,token}));}
+        try{bio.authenticate({reason:"Разблокировать «Ритм»"},(ok,token)=>resolve({ok,token}));}
         catch(error){resolve({ok:false});}
       });
+      if(!securityAttemptCurrent(epoch)||!sessionLocked)return false;
       if(!result.ok||!/^[a-f0-9]{64}$/.test(result.token||"")){
-        securityFeedback("Биометрия не подтверждена. Попробуй снова или используй PIN.","unlock");return;
+        securityFeedback("Биометрия не подтверждена. Попробуй снова или используй PIN.",true);return false;
       }
-      const response=await securityPost(
-        {action:"unlock",method:"biometric",device_id,token:result.token});
+      const response=await securityPost({action:"unlock",method:"biometric",device_id,token:result.token});
+      if(!securityAttemptCurrent(epoch)||!sessionLocked)return false;
       securityToken=response.session;
-      securityFeedback("","unlock");
-      await unlockSession();
-    }catch(error){securityFeedback(error.message,"unlock");}
+      securityFeedback("",true);
+      return await unlockSession(epoch);
+    }catch(error){if(securityAttemptCurrent(epoch))securityFeedback(error.message,true);return false;}
     finally{securityBusy=false;}
   }
   async function securityUnlock(method,credential){
-    if(!securityEnabled||securityBusy)return;
+    if(!securityEnabled||securityBusy||!sessionLocked||document.hidden||!["pin","recovery"].includes(method))return false;
+    const epoch=sessionLockEpoch;
     securityBusy=true;
     try{
+      // A stale successful recovery consumed the submitted code on the server.
+      // Requiring the same original proof again allows a fresh server unlock;
+      // a cached session is never used to reopen the cabinet locally.
+      const recovery=method==="recovery"&&securityRecoveryContinuation?.original===credential?
+        securityRecoveryContinuation.rotated:credential;
       const payload=method==="pin"?{action:"unlock",method,pin:credential}:
-        {action:"unlock",method:"recovery",recovery:credential};
+        {action:"unlock",method:"recovery",recovery};
       const response=await securityPost(payload);
+      if(method==="recovery"){
+        if(!/^[a-f0-9]{32}$/.test(response.recovery_code||""))throw Error("Новый код восстановления не подтверждён. Попробуй PIN.");
+        securityRecoveryContinuation={original:credential,rotated:response.recovery_code};
+        showRecoveryCode(response.recovery_code);
+      }
+      if(!securityAttemptCurrent(epoch)||!sessionLocked){
+        if(method==="recovery"&&sessionLocked)paintSessionLock();
+        return false;
+      }
       securityToken=response.session;
-      if(method==="recovery")showRecoveryCode(response.recovery_code);
-      securityFeedback("","unlock");
+      securityFeedback("",true);
       byId("pin-unlock-form").reset();
       byId("security-recovery-form").reset();
-      await unlockSession();
-      if(method==="recovery")navigate("review");
-    }catch(error){securityFeedback(error.message,"unlock");}
+      const opened=await unlockSession(epoch);
+      if(opened&&method==="recovery")navigate("review");
+      return opened;
+    }catch(error){
+      if(securityAttemptCurrent(epoch)){
+        byId("pin-unlock-code").value="";
+        securityFeedback(error.message,true);
+        if(sessionLocked&&securityEnabled)byId("pin-unlock-code").focus();
+      }
+      return false;
+    }
     finally{securityBusy=false;}
   }
   async function bootstrapSecurity(){
@@ -1396,60 +2084,87 @@
       return false;
     }
   }
+  function initFourDigitPinFields(){
+    const inputIds=["pin-setup-code","pin-setup-confirm","pin-change-new","pin-change-confirm","pin-unlock-code"];
+    for(const id of inputIds){
+      const input=byId(id);
+      input.addEventListener("input",()=>{
+        // A single native password input retains the numeric keyboard, paste,
+        // accessibility semantics and password masking on phones.
+        const digits=input.value.replace(/[^0-9]/g,"").slice(0,4);
+        if(input.value!==digits)input.value=digits;
+        if(digits.length!==4)return;
+        if(id==="pin-setup-code"){byId("pin-setup-confirm").focus();return;}
+        if(id==="pin-change-new"){byId("pin-change-confirm").focus();return;}
+        if(id==="pin-unlock-code"&&sessionLocked&&securityEnabled&&!securityBusy){
+          input.blur();
+          byId("pin-unlock-form").requestSubmit();
+        }
+      });
+    }
+  }
   function initSecuritySettings(){
+    initFourDigitPinFields();
     byId("pin-setup-form").onsubmit=async event=>{
-      event.preventDefault();if(securityBusy||!securityChecked||securityEnabled||!connected)return;
+      event.preventDefault();if(securityBusy||!securityChecked||securityEnabled||!connected||sessionLocked||document.hidden)return;
       const pin=byId("pin-setup-code").value,confirm=byId("pin-setup-confirm").value;
       if(pin!==confirm){securityFeedback("PIN не совпадает. Повтори ввод.");return;}
+      const epoch=sessionLockEpoch;
       securityBusy=true;
       try{
         const response=await securityPost({action:"setup",pin});
         if(!response.enabled||!response.session||!response.recovery_code)throw Error("Настройка PIN не подтверждена.");
-        securityEnabled=true;securityToken=response.session;
+        securityEnabled=true;securityRecoveryContinuation=null;
+        const current=securityAttemptCurrent(epoch)&&!sessionLocked;
+        securityToken=current?response.session:"";
         byId("pin-setup-form").reset();
+        if(!current)lockSession("background");
         securityRefreshControls();
         showRecoveryCode(response.recovery_code);
         securityFeedback("PIN включён. Теперь вход после блокировки потребует PIN или биометрию.");
-      }catch(error){securityFeedback(error.message);}
+      }catch(error){if(securityAttemptCurrent(epoch))securityFeedback(error.message);}
       finally{securityBusy=false;}
     };
     byId("pin-unlock-form").onsubmit=event=>{
       event.preventDefault();
       const pin=byId("pin-unlock-code").value;
-      if(/^[0-9]{6}$/.test(pin))securityUnlock("pin",pin);
+      if(/^[0-9]{4}$/.test(pin))securityUnlock("pin",pin);
     };
     byId("security-recovery-form").onsubmit=event=>{
       event.preventDefault();
       const code=byId("security-recovery-input").value.trim().toLowerCase();
       if(/^[a-f0-9]{32}$/.test(code))securityUnlock("recovery",code);
-      else securityFeedback("Код должен содержать 32 символа.","unlock");
+      else securityFeedback("Код должен содержать 32 символа.",true);
     };
     byId("pin-change-form").onsubmit=async event=>{
-      event.preventDefault();if(!securityEnabled||!securityToken||securityBusy)return;
+      event.preventDefault();if(!securityEnabled||!securityToken||securityBusy||sessionLocked||document.hidden)return;
       const old=byId("pin-change-old").value.trim().toLowerCase();
       const pin=byId("pin-change-new").value,confirm=byId("pin-change-confirm").value;
       if(pin!==confirm){securityFeedback("Новый PIN не совпадает.");return;}
+      const epoch=sessionLockEpoch;
       securityBusy=true;
       try{
         const proof=/^[a-f0-9]{32}$/.test(old)?{recovery:old}:{old_pin:old};
         const response=await securityPost({action:"change_pin",...proof,new_pin:pin});
-        securityToken=response.session;
+        const current=securityAttemptCurrent(epoch)&&!sessionLocked;
+        securityToken=current?response.session:"";securityRecoveryContinuation=null;
         byId("pin-change-form").reset();
         byId("pin-change-details").open=false;
+        if(!current)lockSession("background");
         showRecoveryCode(response.recovery_code);
         securityFeedback("PIN изменён. Предыдущие сессии и биометрические ключи отозваны.");
         try{biometricManagerCache?.updateBiometricToken("",()=>{});}catch(e){}
-      }catch(error){securityFeedback(error.message);}
+      }catch(error){if(securityAttemptCurrent(epoch))securityFeedback(error.message);}
       finally{securityBusy=false;}
     };
     byId("pin-disable-form").onsubmit=async event=>{
-      event.preventDefault();if(!securityEnabled||!securityToken||securityBusy)return;
-      const old=byId("pin-disable-code").value.trim().toLowerCase();
+      event.preventDefault();if(!securityEnabled||!securityToken||securityBusy||sessionLocked||document.hidden)return;
+      const old=byId("pin-disable-code").value.trim().toLowerCase(),epoch=sessionLockEpoch;
       securityBusy=true;
       try{
         const proof=/^[a-f0-9]{32}$/.test(old)?{recovery:old}:{pin:old};
         await securityPost({action:"disable",...proof});
-        securityToken="";securityEnabled=false;
+        securityToken="";securityEnabled=false;securityRecoveryCode="";securityRecoveryContinuation=null;
         byId("pin-disable-form").reset();
         byId("pin-disable-details").open=false;
         byId("pin-recovery-card").hidden=true;
@@ -1457,15 +2172,17 @@
         securityRefreshControls();
         securityFeedback("Дополнительная защита выключена. Telegram-авторизация остаётся обязательной.");
         try{biometricManagerCache?.updateBiometricToken("",()=>{});}catch(e){}
-      }catch(error){securityFeedback(error.message);}
+      }catch(error){if(securityAttemptCurrent(epoch))securityFeedback(error.message);}
       finally{securityBusy=false;}
     };
     byId("pin-copy-recovery").onclick=async()=>{
-      const value=byId("pin-recovery-code").textContent;
-      try{await navigator.clipboard.writeText(value);securityFeedback("Код скопирован. Сохрани его отдельно от телефона.");}
-      catch(error){securityFeedback("Выдели код и сохрани его вручную. Не отправляй в чат.");}
+      if(sessionLocked||document.hidden)return;
+      const value=byId("pin-recovery-code").textContent,epoch=sessionLockEpoch;
+      if(!/^[a-f0-9]{32}$/.test(value))return;
+      try{await navigator.clipboard.writeText(value);if(securityAttemptCurrent(epoch)&&!sessionLocked)securityFeedback("Код скопирован. Сохрани его отдельно от телефона.");}
+      catch(error){if(securityAttemptCurrent(epoch)&&!sessionLocked)securityFeedback("Выдели код и сохрани его вручную. Не отправляй в чат.");}
     };
-    byId("pin-recovery-saved").onclick=()=>{text("pin-recovery-code","");byId("pin-recovery-card").hidden=true;};
+    byId("pin-recovery-saved").onclick=()=>{securityRecoveryCode="";text("pin-recovery-code","");byId("pin-recovery-card").hidden=true;};
     byId("security-lock-now").onclick=()=>lockSession("manual");
     byId("security-biometric-enable").onclick=enableBiometric;
     byId("security-biometric-unlock").onclick=unlockWithBiometric;
@@ -1647,7 +2364,11 @@
   }
   function setAmountsVisible(visible){
     if(visible&&connected&&(!securityChecked||sessionLocked||(securityEnabled&&!securityToken)))return;
-    if(amountsVisible===visible)return;
+    if(!visible)clearChartViews();
+    if(amountsVisible===visible){
+      if(!visible&&chartViewAvailable())drawChart();
+      return;
+    }
     // Privacy always wins: never leave a financial confirmation in the foreground.
     if(!visible&&!byId("modal").hidden)byId("modal-cancel").click();
     amountsVisible=visible;
@@ -1655,34 +2376,39 @@
     paintMoneyPrivacyControls();
     if(!visible){
       // ECharts can retain monetary values in an old canvas/tool-tip until replaced.
-      chartInstance?.clear();annualChartInstance?.clear();clearPaymentHistory();
-      if(workspaceBlob){
-        URL.revokeObjectURL(workspaceBlob);workspaceBlob=null;byId("ws-download")?.remove();
-        const output=byId("ws-report-result");
-        if(output){output.replaceChildren();append(output,"p","plan-note","Ссылка на отчёт закрыта вместе с суммами. Чтобы скачать файл, подготовь его заново после показа сумм.");}
-      }
+      clearPaymentHistory();
+      clearWorkspaceReport("Отчёт закрыт вместе с суммами. Покажи суммы и подготовь файл заново.");
     }
     if(state){
       paintHome();paintTable();paintSalary();
       if(annualData&&!byId("annual-panel").hidden)paintAnnualSummary(annualData);
     }
     paintPaymentHistory();
-    const day=byId("day-sheet"),workspace=byId("workspace-sheet");
-    if(!day.hidden){
-      const editing=Boolean(day.querySelector(".day-content form")||actualDraft?.dirty||recoveryDraft?.dirty||planDraft?.dirty||breakPanel?.dirty);
-      const locked=!visible&&editing;
-      day.classList.toggle("privacy-locked",locked);byId("day-privacy-lock").hidden=!locked;
-      if(!editing&&state)paintDay();
-    }
+    const workspace=byId("workspace-sheet");
+    syncDayPrivacy();
     if(!workspace.hidden){
-      const editing=Boolean(workspaceDirty||workspace.querySelector(".workspace-scroll form"));
-      const locked=!visible&&editing;
-      workspace.classList.toggle("privacy-locked",locked);byId("workspace-privacy-lock").hidden=!locked;
+      const editing=Boolean(workspace.querySelector(".workspace-scroll form"));
+      syncWorkspacePrivacy();
       if(!editing&&workspaceData){
         if(workspaceView==="activity")paintActivityList();
-        else renderWorkspace(workspaceView);
+        else renderWorkspace(workspaceView,workspaceRecord);
       }
     }
+  }
+  function dialogTabStops(root){
+    if(!root||root.hidden||root.inert)return [];
+    return [...root.querySelectorAll("button,input,select,textarea,a[href],summary,[tabindex]")].filter(node=>{
+      if(node.tabIndex<0||node.matches(":disabled")||node.closest("[hidden],[inert],fieldset:disabled"))return false;
+      // Closed native details can retain descendant layout boxes. Only their
+      // first summary remains part of the keyboard sequence.
+      for(let parent=node.parentElement;parent&&parent!==root;parent=parent.parentElement){
+        if(parent.tagName!=="DETAILS"||parent.open)continue;
+        const summary=[...parent.children].find(child=>child.tagName==="SUMMARY");
+        if(!summary||!summary.contains(node))return false;
+      }
+      const visibility=getComputedStyle(node).visibility;
+      return node.getClientRects().length>0&&visibility!=="hidden"&&visibility!=="collapse";
+    });
   }
   function modal(title,message){
     return new Promise(resolve=>{
@@ -1690,11 +2416,11 @@
       const overlay=byId("modal"),previous=document.activeElement,day=byId("day-sheet");
       overlay.hidden=false;query("main").inert=true;day.inert=true;byId("workspace-sheet").inert=true;document.body.classList.add("modal-open");
       const finish=value=>{
-        overlay.hidden=true;day.inert=false;byId("workspace-sheet").inert=false;query("main").inert=!day.hidden||!byId("workspace-sheet").hidden;
+        overlay.hidden=true;day.inert=sessionLocked;byId("workspace-sheet").inert=sessionLocked;query("main").inert=sessionLocked||!day.hidden||!byId("workspace-sheet").hidden;
         if(day.hidden&&byId("workspace-sheet").hidden)document.body.classList.remove("modal-open");
         document.removeEventListener("keydown",keys);
         byId("modal-confirm").onclick=null;byId("modal-cancel").onclick=null;
-        if(previous?.isConnected)previous.focus();resolve(value);
+        if(previous?.isConnected&&!sessionLocked)previous.focus();resolve(value);
       };
       const keys=event=>{
         if(event.key==="Escape"){event.preventDefault();finish(false);}
@@ -1765,8 +2491,7 @@
     if(!navigator.onLine){notify("Нет соединения. Черновик останется на устройстве.");return;}
     if(commandBusy||pendingRequest){notify("Сначала проверь предыдущее сохранение.");return;}
     const day=draft.day||draft.at.slice(0,10),month=day.slice(0,7);
-    currentMonth=month;selectedDay=day;
-    const ok=await reload();
+    const ok=await changeCalendarMonth(month,day,{refresh:true,leaveSelection:true});
     if(!ok||!fresh||!state){notify("Не удалось проверить черновик по актуальным данным. Он сохранён.");return;}
     if(draft.kind==="actual"){
       const row=dayRows().find(item=>item.day===day);
@@ -1774,7 +2499,7 @@
       if(draft.shift_id&&!item){notify("Этой смены больше нет. Черновик не отправлен; проверь архив.");return;}
       const revision=item?.revision||state.actual_editor?.revisions?.[day];
       if(revision!==draft.expected_revision){notify("Смена уже изменилась на сервере. Черновик не отправлен; удали его или создай исправление заново.");return;}
-      await openCalendarDay(day);
+      if(!await openCalendarDay(day))return;
       const freshRow=dayRows().find(item=>item.day===day);
       const freshItem=draft.shift_id?freshRow?.records.find(record=>record.id===draft.shift_id):null;
       const currentRevision=freshItem?.revision||state.actual_editor?.revisions?.[day];
@@ -1797,12 +2522,19 @@
   function recoveryReady(){return Boolean(connected&&state?.capabilities?.attendance_recovery);}
   function moscowLocal(value){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value)).replace(' ','T');}
   async function openRecovery(action,item=null,forceEarlier=false,resume=null){
-    if(commandBusy||pendingRequest){if(pendingRequest)await retryWrite();return;}
+    if(!dayActionAvailable()){if(pendingRequest)notify("Сначала проверь предыдущее сохранение.");return;}
     if(connected&&(!fresh||loading)){notify('Обнови данные перед отметкой.');return;}
-    if(!byId('workspace-sheet').hidden){await closeWorkspace();if(!byId('workspace-sheet').hidden)return;}
+    const entryContext=captureDayContext();
+    if(!byId('workspace-sheet').hidden){
+      await closeWorkspace();
+      if(!byId('workspace-sheet').hidden||!dayContextCurrent(entryContext))return;
+    }
+    const context=await confirmDayTransition();
+    if(!context||!dayContextCurrent(context))return;
     const active=state?.active,hint=state?.attendance_hints?.[action==='clock_in_at'?'in':'out'];
     const current=moscowLocal(serverNow()),planned=hint?.planned_at?moscowLocal(hint.planned_at):null;
     const editing=action==='move_open_start';
+    if(editing&&!active?.start){notify('Открытая смена изменилась. Обнови данные.');return;}
     const original=editing?moscowLocal(active.start):null;
     const chosen=editing||forceEarlier||Boolean(hint?.ask_time&&planned&&hint.difference_minutes>5);
     recoveryDraft=resume?{...resume,action,shift_id:resume.shift_id??(action==='clock_in_at'?null:(item?.id||active?.id)),
@@ -1810,9 +2542,12 @@
       {action,shift_id:action==='clock_in_at'?null:(item?.id||active?.id),
        expected_revision:action==='clock_in_at'?state?.attendance_revision:(item?.revision||state?.attendance_hints?.active_revision),
        mode:chosen?'chosen':'now',at:original||(chosen&&planned?planned:current),hint,dirty:false};
-    breakPanel=null;breakSequence++;actualDraft=null;planDraft=null;dayReturnFocus=document.activeElement;
+    if(byId('day-sheet').hidden)dayReturnFocus=document.activeElement;
+    breakPanel=null;breakSequence++;actualDraft=null;planDraft=null;
     byId('day-sheet').hidden=false;query('main').inert=true;document.body.classList.add('modal-open');
+    if(byId('day-weekday'))text('day-weekday','Фактическое время · Москва');
     text('day-heading',editing?'Исправить приход':action==='clock_in_at'?'Во сколько ты пришёл?':'Во сколько ты ушёл?');
+    rememberFactEditor('recovery');
     const box=byId('day-details');box.replaceChildren();
     const form=append(box,'form','recovery-form');form.id='recovery-form';
     const fields=append(form,'fieldset');fields.id='recovery-fields';
@@ -1855,7 +2590,7 @@
       }
       await runWrite(candidate,'Подтвердить фактическое время?',note.textContent,true);
     };
-    refresh();byId('day-close').focus();query('.day-sheet').scrollTop=0;try{tg?.BackButton?.show?.();}catch(e){}
+    refresh();syncClosingConfirmation();byId('day-close').focus();query('.day-sheet').scrollTop=0;try{tg?.BackButton?.show?.();}catch(e){}
   }
   function paintRecoveryControls(parent,row,item){
     if(connected&&!state?.capabilities?.attendance_recovery)return;
@@ -1910,9 +2645,9 @@
   }
 
   function shortPaidLabel(hours){
-    // A short label which is visually distinct from a clock-in time (16:00).
+    // Calendar legend identifies duration as hours:minutes; arithmetic preserves totals above 24h.
     const minutes=Math.max(0,Math.round(hours*60));
-    return Math.floor(minutes/60)+"ч"+String(minutes%60).padStart(2,"0");
+    return Math.floor(minutes/60)+":"+String(minutes%60).padStart(2,"0");
   }
   function hm(value){
     if(value===null||value===undefined)return "—";
@@ -1922,13 +2657,14 @@
     const value=Math.round(hours*60);return (value>0?"+":"")+value+" мин";
   }
   function dayRows(){
-    if(state?.ledger)return state.ledger;
+    if(state?.ledger)return state.ledger.map(row=>({...row,hours:readPaidHours(row.hours)}));
     if(!state)return [];
     const [year,month]=currentMonth.split("-").map(Number),count=new Date(Date.UTC(year,month,0)).getUTCDate();
     return Array.from({length:count},(_,index)=>{
       const day=currentMonth+"-"+pad(index+1),records=state.shifts.filter(s=>s.day===day),closed=records.filter(s=>s.end);
       const plan=state.plan.find(p=>p.day===day)||null,opened=records.some(s=>!s.end);
-      const hours=closed.length?closed.reduce((v,r)=>v+r.hours,0):null;
+      const hours=closed.length&&closed.every(r=>readPaidHours(r.hours)!==null)?
+        closed.reduce((v,r)=>v+readPaidHours(r.hours),0):null;
       const office=Object.prototype.hasOwnProperty.call(state.office,day)?state.office[day]:null;
       const delta=office!==null&&hours!==null&&!opened?hours-office:null;
       const status=opened?"open":closed.length?"worked":plan?.status==="off"?"off":plan?"planned":"empty";
@@ -1938,11 +2674,17 @@
         plan_hours:null,plan_pay:null,future_plan:false};
     });
   }
-  function setCalendarMode(mode){
+  async function setCalendarMode(mode){
+    if(!["table","calendar"].includes(mode)||sessionLocked)return false;
+    const epoch=sessionLockEpoch;
+    if(mode==="table"&&bulkDraft&&!await leaveBulk())return false;
+    if(epoch!==sessionLockEpoch||sessionLocked||document.hidden)return false;
     calendarMode=mode;
     byId("mode-table").setAttribute("aria-pressed",String(mode==="table"));
     byId("mode-calendar").setAttribute("aria-pressed",String(mode==="calendar"));
     byId("table-panel").hidden=mode!=="table";byId("calendar-panel").hidden=mode!=="calendar";
+    placeCalendarPeriod(document.body.dataset.page);
+    return true;
   }
   function paintTable(){
     const needle=tableSearch.toLowerCase().trim();
@@ -1976,27 +2718,45 @@
       if(deletedDays.has(row.day))append(td,"span","status-tag archive-tag","Есть удалённые");
     }
   }
-  function showDay(day){
-    if(!state||!day.startsWith(currentMonth))return;
+  async function showDay(day){
+    if(!state||!validCalendarDay(day)||day.slice(0,7)!==currentMonth||state.month!==currentMonth||
+      sessionLocked||document.hidden||commandBusy||pendingRequest||loading||!byId("modal").hidden)return false;
+    const epoch=sessionLockEpoch,month=currentMonth;
+    if(bulkDraft&&!await leaveBulk())return false;
+    if(!byId("day-sheet").hidden){await closeDay();if(!byId("day-sheet").hidden)return false;}
+    if(epoch!==sessionLockEpoch||sessionLocked||document.hidden||month!==currentMonth||state?.month!==month||commandBusy||pendingRequest)return false;
     const fromTable=document.activeElement?.classList.contains("day-link");
-    breakPanel=null;breakSequence++;actualDraft=null;planDraft=null;dayReturnFocus=document.activeElement;selectedDay=day;paintCalendar();paintTable();
+    breakPanel=null;breakSequence++;actualDraft=null;recoveryDraft=null;planDraft=null;dayReturnFocus=document.activeElement;selectedDay=day;paintCalendar();paintTable();
     dayReturnFocus=fromTable?byId("ledger-body").querySelector(`[data-day="${day}"]`):byId("calendar-grid").querySelector(`[data-day="${day}"]`);
     if(!dayReturnFocus?.isConnected)dayReturnFocus=byId("mode-table");byId("day-sheet").hidden=false;
+    byId("day-sheet").classList.remove("privacy-locked");byId("day-privacy-lock").hidden=true;
     query("main").inert=true;document.body.classList.add("modal-open");byId("day-close").focus();
     try{tg?.BackButton?.show?.();}catch(e){}
+    return true;
   }
   let discardPrompt=false;
   async function closeDay(force=false){
+    if(force!==true&&sessionLocked)return;
     if(force!==true&&!byId("modal").hidden){byId("modal-cancel").click();return;}
     if(force!==true&&(commandBusy||breakPanel?.busy))return;
-    if(force!==true&&!pendingRequest&&(actualDraft?.dirty||recoveryDraft?.dirty||breakPanel?.dirty||(directPlans()&&planDraft?.dirty))){
+    const epoch=sessionLockEpoch;
+    if(force!==true&&!pendingRequest&&(actualDraft?.dirty||recoveryDraft?.dirty||breakPanel?.dirty||planDraft?.dirty)){
       if(discardPrompt)return;discardPrompt=true;
       const discard=await modal("Закрыть без сохранения?","Введённые изменения ещё не сохранены. Отмена вернёт тебя к форме.");
       discardPrompt=false;if(!discard)return;
     }
+    if(force!==true&&(epoch!==sessionLockEpoch||sessionLocked||document.hidden))return;
     actualDraft=null;planDraft=null;recoveryDraft=null;breakPanel=null;breakSequence++;
-    byId("day-sheet").hidden=true;query("main").inert=false;document.body.classList.remove("modal-open");
-    if(dayReturnFocus?.isConnected)dayReturnFocus.focus();
+    byId("day-sheet").hidden=true;query("main").inert=sessionLocked||!byId("workspace-sheet").hidden;
+    if(byId("workspace-sheet").hidden)document.body.classList.remove("modal-open");
+    byId("day-sheet").classList.remove("privacy-locked");byId("day-privacy-lock").hidden=true;syncClosingConfirmation();
+    if(!sessionLocked&&byId("workspace-sheet").hidden){
+      const fallback=document.body.dataset.page==="calendar"?
+        (calendarMode==="table"?byId("ledger-body"):byId("calendar-grid")).querySelector(`[data-day="${selectedDay}"]`):
+        query('.bottom-nav .nav-item.active');
+      const target=dayReturnFocus?.isConnected&&dayReturnFocus.getClientRects().length?dayReturnFocus:fallback;
+      target?.focus({preventScroll:true});
+    }
     try{tg?.BackButton?.hide?.();}catch(e){}
   }
   function paintSync(){
@@ -2007,18 +2767,216 @@
     text("sync-status",fresh&&navigator.onLine?("Обновлено "+stamp+" МСК"):(stamp?"Последние данные: "+stamp+" МСК · нет связи":"Данные не загружены"));
   }
   async function openCalendarDay(day){
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!state)return;
-    if(connected&&(!fresh||loading)){notify("Дождись обновления данных и повтори открытие дня.");return;}
-    const month=day.slice(0,7);
-    if(month!==state.month){
-      currentMonth=month;selectedDay=day;
-      const ok=await reload();
-      if(!ok||!state||state.month!==month||currentMonth!==month){notify("Не удалось открыть день. Повтори после загрузки данных.");return;}
-    }
-    navigate("calendar");setCalendarMode("calendar");showDay(day);
+    if(!validCalendarDay(day)||!state)return false;
+    if(connected&&(!fresh||loading)){notify("Дождись обновления данных и повтори открытие дня.");return false;}
+    if(!await changeCalendarMonth(day.slice(0,7),day,{leaveSelection:true}))return false;
+    navigate("calendar");
+    if(!await setCalendarMode("calendar"))return false;
+    return showDay(day);
   }
+
+
+  // Interactive top sheet. The original main document stays in place under it.
+  function scheduleSheetAllowed(){
+    return !byId("mn-agenda-extra")?.hidden&&!sessionLocked&&document.body.dataset.page==="home"&&
+      byId("day-sheet").hidden&&byId("workspace-sheet").hidden&&byId("modal").hidden;
+  }
+  function setScheduleDrawer(open,restoreFocus=false){
+    const dock=byId("mn-agenda-extra"),toggle=byId("mn-schedule-toggle"),panel=byId("mn-schedule-content"),scrim=byId("mn-schedule-scrim"),main=query("main");
+    if(!dock||!toggle||!panel||!scrim||!main)return false;
+    if(open&&!scheduleSheetAllowed())return false;
+    const wasOpen=panel.dataset.open==="true";
+    const next=String(Boolean(open));
+    if(open)closeHomeAtmosphere(false);
+    if(!open&&panel.contains(document.activeElement))document.activeElement.blur();
+    panel.dataset.open=next;
+    panel.dataset.phase=open?"open":"closed";
+    scrim.dataset.phase=panel.dataset.phase;
+    for(const node of [panel,scrim]){
+      node.style.removeProperty("--mn-sheet-height");
+      node.style.removeProperty("--mn-sheet-progress");
+    }
+    panel.inert=!open;
+    panel.setAttribute("aria-hidden",String(!open));
+    toggle.setAttribute("aria-expanded",next);
+    toggle.setAttribute("aria-label",open?"Свернуть расписание":"Раскрыть расписание");
+    dock.dataset.open=next;
+    document.body.classList.toggle("mn-top-sheet-open",open);
+    if(open||wasOpen)main.inert=open||sessionLocked||!byId("day-sheet").hidden||!byId("workspace-sheet").hidden||!byId("modal").hidden;
+    if(open&&!wasOpen){
+      byId("agenda-days").scrollTop=0;
+      byId("mn-schedule-back").focus({preventScroll:true});
+      try{tg?.BackButton?.show?.();}catch(e){}
+    }else if(!open&&wasOpen){
+      if(byId("day-sheet").hidden&&byId("workspace-sheet").hidden){try{tg?.BackButton?.hide?.();}catch(e){}}
+      if(restoreFocus&&!dock.hidden&&!sessionLocked&&document.body.dataset.page==="home")toggle.focus({preventScroll:true});
+    }
+    return true;
+  }
+  function initScheduleDrawer(){
+    const dock=byId("mn-agenda-extra"),toggle=byId("mn-schedule-toggle"),panel=byId("mn-schedule-content"),scrim=byId("mn-schedule-scrim");
+    if(!dock||!toggle||!panel||!scrim)return;
+    const opened=()=>panel.dataset.open==="true";
+    const maximum=()=>Math.max(1,Math.min(innerHeight,window.visualViewport?.height||innerHeight)-8);
+    let gesture=null,suppressUntil=0,staleTimer=0,hostSwipeEnabled=null;
+    const supportsHostSwipe=()=>{
+      if(!connected||!tg)return false;
+      const parts=String(tg.version||"0").split(".").map(Number);
+      return parts[0]>7||(parts[0]===7&&(parts[1]||0)>=7);
+    };
+    function syncHostSwipe(force=false){
+      if(!supportsHostSwipe())return;
+      // The Telegram header remains an independent way to close/minimize.
+      const enable=document.hidden||!scheduleSheetAllowed();
+      if(!force&&enable===hostSwipeEnabled)return;
+      try{
+        const method=enable?"enableVerticalSwipes":"disableVerticalSwipes";
+        if(typeof tg[method]==="function")tg[method]();
+        else if(typeof window.Telegram?.WebView?.postEvent==="function"){
+          // Documented web_app_setup_swipe_behavior; SDK 7.2 lacks the wrapper.
+          window.Telegram.WebView.postEvent("web_app_setup_swipe_behavior",false,{allow_vertical_swipe:enable});
+        }else return;
+        hostSwipeEnabled=enable;
+      }catch(e){hostSwipeEnabled=null;}
+    }
+    const clearGesture=()=>{
+      const old=gesture;
+      gesture=null;
+      clearTimeout(staleTimer);staleTimer=0;
+      if(old)delete old.node.dataset.gesture;
+      return old;
+    };
+    const restore=()=>{
+      const old=clearGesture();
+      if(old)setScheduleDrawer(old.open&&scheduleSheetAllowed(),false);
+      else if(panel.dataset.phase==="drag")setScheduleDrawer(opened()&&scheduleSheetAllowed(),false);
+    };
+    function armRecovery(){
+      clearTimeout(staleTimer);
+      staleTimer=setTimeout(()=>{if(gesture){suppressUntil=performance.now()+350;restore()}},2400);
+    }
+    function dragFrame(height){
+      const full=maximum(),h=Math.min(full,Math.max(0,height)),ratio=h/full;
+      panel.style.setProperty("--mn-sheet-height",h+"px");
+      panel.style.setProperty("--mn-sheet-progress",String(ratio));
+      scrim.style.setProperty("--mn-sheet-progress",String(ratio));
+      panel.dataset.phase="drag";scrim.dataset.phase="drag";
+    }
+    function finish(id,x,y,cancel=false){
+      const g=gesture;
+      if(!g||g.id!==id)return;
+      const dy=y-g.y,dx=x-g.x;
+      const moved=Math.abs(dx)>9||Math.abs(dy)>9;
+      clearGesture();
+      if(moved||cancel)suppressUntil=performance.now()+650;
+      if(cancel||g.axis!=="vertical"||!scheduleSheetAllowed()){
+        setScheduleDrawer(g.open&&scheduleSheetAllowed(),false);return;
+      }
+      const recent=performance.now()-g.lastTime<115?g.velocity:0;
+      const full=maximum(),threshold=Math.min(g.open?112:145,full*(g.open ? .16 : .22));
+      const forward=g.open?(-dy>=threshold||(-dy>=38&&recent<-.4)):(dy>=threshold||(dy>=42&&recent>.45));
+      setScheduleDrawer(forward?!g.open:g.open,true);
+    }
+    function bindDrag(node,fromOpen){
+      node.addEventListener("pointerdown",e=>{
+        if(!e.isPrimary||e.button!==0||sessionLocked||!scheduleSheetAllowed()||opened()!==fromOpen)return;
+        if(node.id==="mn-schedule-drag-head"&&e.target.closest("button"))return;
+        if(gesture)restore();
+        syncHostSwipe();
+        suppressUntil=0;
+        const now=performance.now();
+        gesture={id:e.pointerId,node,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,lastTime:now,velocity:0,open:fromOpen,axis:"",width:innerWidth,start:fromOpen?panel.getBoundingClientRect().height:Math.max(44,dock.getBoundingClientRect().bottom)};
+        armRecovery();
+        try{node.setPointerCapture(e.pointerId);}catch(_){}
+      });
+      node.addEventListener("lostpointercapture",e=>{
+        if(gesture?.node===node&&gesture.id===e.pointerId){
+          // Some Android WebViews lose capture as the sheet moves. Use the
+          // final known position; all paths settle to open or closed.
+          const g=gesture;
+          finish(g.id,g.lastX,g.lastY);
+        }
+      });
+    }
+    // The release can land outside the moving handle; observe it on window
+    // rather than depending on that handle still being under the finger.
+    window.addEventListener("pointermove",e=>{
+      const g=gesture;
+      if(!g||g.id!==e.pointerId)return;
+      if(!scheduleSheetAllowed()){restore();return;}
+      const dx=e.clientX-g.x,dy=e.clientY-g.y;
+      if(!g.axis&&Math.hypot(dx,dy)>9)g.axis=Math.abs(dy)>Math.abs(dx)*1.25?"vertical":"horizontal";
+      const now=performance.now(),dt=now-g.lastTime;
+      if(dt>0)g.velocity=(e.clientY-g.lastY)/dt;
+      g.lastX=e.clientX;g.lastY=e.clientY;g.lastTime=now;armRecovery();
+      if(g.axis!=="vertical")return;
+      g.node.dataset.gesture=dy>0?"down":"up";
+      dragFrame(g.start+dy);
+    },true);
+    window.addEventListener("pointerup",e=>finish(e.pointerId,e.clientX,e.clientY),true);
+    window.addEventListener("pointercancel",e=>finish(e.pointerId,e.clientX,e.clientY,true),true);
+    window.addEventListener("touchend",e=>{
+      if(gesture&&e.touches.length===0){const g=gesture;finish(g.id,g.lastX,g.lastY);}
+    },{capture:true,passive:true});
+    window.addEventListener("touchcancel",()=>{if(gesture){const g=gesture;finish(g.id,g.lastX,g.lastY,true)}},{capture:true,passive:true});
+    window.addEventListener("blur",restore);
+    const hostObserver=new MutationObserver(()=>{
+      if(gesture&&!scheduleSheetAllowed())restore();
+      syncHostSwipe();
+    });
+    hostObserver.observe(document.body,{attributes:true,attributeFilter:["data-page","data-session-locked"]});
+    for(const id of ["mn-agenda-extra","day-sheet","workspace-sheet","modal"])hostObserver.observe(byId(id),{attributes:true,attributeFilter:["hidden"]});
+    syncHostSwipe();
+    bindDrag(toggle,false);
+    bindDrag(byId("mn-schedule-drag-head"),true);
+    bindDrag(byId("mn-schedule-close"),true);
+    function tap(e,open){
+      if(e.detail!==0&&performance.now()<suppressUntil){e.preventDefault();return}
+      setScheduleDrawer(open,true);
+    }
+    toggle.addEventListener("click",e=>tap(e,!opened()));
+    byId("mn-schedule-close").addEventListener("click",e=>tap(e,false));
+    byId("mn-schedule-back").addEventListener("click",()=>setScheduleDrawer(false,true));
+    scrim.addEventListener("click",()=>setScheduleDrawer(false,true));
+    document.addEventListener("keydown",e=>{
+      if(!opened()||sessionLocked)return;
+      if(e.key==="Escape"){e.preventDefault();setScheduleDrawer(false,true);return;}
+      if(e.key==="Tab"){
+        const items=dialogTabStops(panel),first=items[0],last=items.at(-1),active=document.activeElement;
+        if(!first){e.preventDefault();return;}
+        if(!panel.contains(active)||(e.shiftKey&&active===first)||(!e.shiftKey&&active===last)){e.preventDefault();(e.shiftKey?last:first).focus();}
+      }
+    });
+    byId("home-scene-toggle").addEventListener("click",()=>setScheduleDrawer(false));
+    document.addEventListener("visibilitychange",function scheduleVisibilityChanged(){if(document.hidden){restore();setScheduleDrawer(false)}syncHostSwipe(true)});
+    window.addEventListener("pagehide",function schedulePageHidden(){restore();setScheduleDrawer(false);syncHostSwipe(true)});
+    window.addEventListener("resize",()=>{if(gesture&&Math.abs(innerWidth-gesture.width)>4)restore()});
+  }
+
   function paintAgenda(){
-    const agenda=state?.agenda;byId("agenda-section").hidden=!agenda;
+    const agenda=state?.agenda;byId("agenda-section").hidden=!agenda;byId("mn-agenda-extra").hidden=!agenda;if(!agenda)setScheduleDrawer(false);
+    const strip=byId("home-week-strip");strip?.replaceChildren();
+    const top=byId("mn-top-week");top.replaceChildren();top.hidden=!agenda||!validCalendarDay(agenda.today);
+    if(!top.hidden){
+      const todayDate=new Date(agenda.today+"T12:00:00Z");
+      const monday=new Date(todayDate.getTime()-((todayDate.getUTCDay()+6)%7)*86400000);
+      for(let i=0;i<7;i++){
+        const key=new Date(monday.getTime()+i*86400000).toISOString().slice(0,10);
+        const info=(agenda.days||[]).find(x=>x.day===key);
+        const b=append(top,"button","mn-week-day");b.type="button";b.dataset.day=key;
+        if(key===agenda.today)b.setAttribute("aria-current","date");
+        append(b,"span","mn-week-name",new Intl.DateTimeFormat("ru-RU",{weekday:"short",timeZone:"UTC"}).format(new Date(key+"T12:00:00Z")));
+        append(b,"strong","",String(Number(key.slice(8))));
+        const mark=info?.next_day&&info?.start?"☾":info?.status==="off"||info?.status==="actual_off"||info?.plan?.status==="off"?"—":info?.start?"•":"";
+        b.dataset.mnNight=String(mark==="☾");
+        const marker=append(b,"span","mn-week-mark",mark==="☾"?"":mark);
+        marker.setAttribute("aria-hidden","true");
+        if(mark==="☾")marker.innerHTML='<svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><path d="M20 15.4A9.3 9.3 0 0 1 8.6 3.8 9.4 9.4 0 1 0 20 15.4Z"/></svg>';
+        b.setAttribute("aria-label",dateLabel(key)+(info?.start?", "+info.start+"–"+info.end:""));
+        b.onclick=()=>openCalendarDay(key);
+      }
+    }
+
     if(!agenda)return;
     const next=(!state.active&&agenda.current_plan)||agenda.next_shift;
     const card=byId("next-plan");
@@ -2034,13 +2992,34 @@
     }
     const counts=agenda.counts||{};
     text("agenda-summary",(counts.work||0)+" раб. · "+(counts.off||0)+" вых.");
+    text("mn-sheet-summary",(counts.work||0)+" раб. · "+(counts.off||0)+" вых.");
     const container=byId("agenda-days");container.replaceChildren();
     for(const day of agenda.days||[]){
       const row=append(container,"button","agenda-day");row.type="button";row.dataset.day=day.day;
+      const isOff=day.status==="actual_off"||day.status==="off"||day.plan?.status==="off";
+      row.dataset.mnAgendaKind=isOff?"off":day.status==="open"?"active":day.status==="worked"?"worked":day.next_day&&day.start?"night":day.start?"day":"unset";
+      if(day.day===agenda.today)row.setAttribute("aria-current","date");
+      const glyph=append(row,"span","mn-agenda-glyph",isOff?"—":row.dataset.mnAgendaKind==="night"?"☾":row.dataset.mnAgendaKind==="day"?"☀":row.dataset.mnAgendaKind==="worked"?"✓":"·");
+      glyph.setAttribute("aria-hidden","true");
       const left=append(row,"span");append(left,"strong","",day.day===agenda.today?"Сегодня · "+dateLabel(day.day):dateLabel(day.day));
       const label=day.status==="actual_off"?"Факт: выходной":day.status==="open"?"Смена открыта":day.status==="worked"?"Есть фактическая смена":day.plan?.status==="off"?"Выходной":day.plan?day.start+"–"+day.end+(day.next_day?" +1":""):"План не задан";
       append(left,"small","",label);append(row,"span","arrow","›");row.onclick=()=>openCalendarDay(day.day);
     }
+    for(const day of (strip?agenda.days||[]:[]).filter(day=>validCalendarDay(day.day)).slice(0,7)){
+      const row=append(strip,"button","home-week-day");row.type="button";row.dataset.day=day.day;
+      const planned=day.plan?.status==="shift"||day.status==="planned";
+      const off=day.status==="actual_off"||day.status==="off"||day.plan?.status==="off";
+      row.dataset.kind=day.status==="open"?"active":day.status==="worked"?"worked":off?"off":planned?"planned":"unset";
+      if(day.day===agenda.today)row.setAttribute("aria-current","date");
+      const status=day.status==="open"?"Смена идёт":day.status==="worked"?"Смена записана":off?"Выходной":planned?(day.start&&day.end?day.start+"–"+day.end+(day.next_day?", окончание на следующий день":""):"Смена по плану"):"План не задан";
+      row.setAttribute("aria-label",dateLabel(day.day)+". "+status);row.title=status;
+      append(row,"span","week-day-name",new Intl.DateTimeFormat("ru-RU",{weekday:"short",timeZone:"UTC"}).format(new Date(day.day+"T12:00:00Z")));
+      append(row,"strong","",String(Number(day.day.slice(8))));
+      const mark=append(row,"span","week-day-mark",row.dataset.kind==="off"?"—":day.day===agenda.today&&day.next_day&&row.dataset.kind==="planned"?"☾":["active","worked","planned"].includes(row.dataset.kind)?"•":"·");mark.setAttribute("aria-hidden","true");
+      if(mark.textContent==="☾"){mark.textContent="";mark.innerHTML='<svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><path d="M20 15.4A9.3 9.3 0 0 1 8.6 3.8 9.4 9.4 0 1 0 20 15.4Z"/></svg>';}
+      row.onclick=()=>openCalendarDay(day.day);
+    }
+    if(strip)text("home-week-status",strip.children.length?"● Смена · — Выходной · нажми дату":"Дни графика пока не загружены.");
   }
   function openChatDestination(destination,value){
     if(["payment","reports","plan"].includes(destination)&&(!connected||state?.capabilities?.workspace)){openWorkspace(destination);return;}
@@ -2059,11 +3038,54 @@
     catch(e){notify("Не удалось перейти. Записи не изменились; открой чат вручную.");}
   }
   function returnToChat(){openChatDestination("home");}
-  function drawChart(){
+  function clearChartViews(){
+    // Invalidate pending draws before clearing canvases, including concealed/locked views.
+    chartRenderSequence++;annualChartRenderSequence++;
+    chartInstance?.clear();annualChartInstance?.clear();
+    if(!chartInstance)byId("income-chart").replaceChildren();
+    if(!annualChartInstance)byId("annual-finance-chart").replaceChildren();
+  }
+  function chartViewAvailable(){
+    return Boolean(state)&&!sessionLocked&&!document.hidden&&tg?.isActive!==false&&
+      byId("page-salary").classList.contains("shown");
+  }
+  function loadChartLibrary(retry=false){
+    if(window.echarts?.init)return Promise.resolve();
+    if(chartLibraryPromise)return chartLibraryPromise;
+    if(chartLibraryFailed&&!retry)return Promise.reject(Error("chart-library-unavailable"));
+    const pending=new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      let settled=false;
+      const finish=error=>{
+        if(settled)return;settled=true;clearTimeout(timeout);
+        script.onload=null;script.onerror=null;
+        if(error){script.remove();reject(error);}else resolve();
+      };
+      const timeout=setTimeout(()=>finish(Error("chart-library-timeout")),12000);
+      script.async=true;script.src=new URL("./echarts.min.js",location.href).href;
+      script.onload=()=>finish(window.echarts?.init?null:Error("chart-library-invalid"));
+      script.onerror=()=>finish(Error("chart-library-unavailable"));
+      try{document.head.appendChild(script);}catch(error){finish(error);}
+    });
+    chartLibraryPromise=pending;
+    pending.then(()=>{if(chartLibraryPromise===pending){chartLibraryPromise=null;chartLibraryFailed=false;}},
+      ()=>{if(chartLibraryPromise===pending){chartLibraryPromise=null;chartLibraryFailed=true;}});
+    return pending;
+  }
+  async function drawChart(retry=false){
     const element=byId("income-chart");
-    if(!state||!byId("page-salary").classList.contains("shown")||!element.clientWidth)return;
-    if(!window.echarts){element.textContent="График недоступен. Все значения доступны в табеле.";return;}
-    if(!chartInstance)chartInstance=echarts.init(element,null,{renderer:"canvas"});
+    const sequence=++chartRenderSequence,epoch=sessionLockEpoch;
+    const current=()=>sequence===chartRenderSequence&&epoch===sessionLockEpoch&&chartViewAvailable()&&element.clientWidth>0;
+    if(!current())return;
+    if(!window.echarts?.init){
+      const unavailable=()=>{element.textContent="Не удалось загрузить график. Значения доступны в табеле. Открой раздел «Деньги» заново или выбери вид графика, чтобы повторить.";};
+      if(chartLibraryFailed&&retry!==true){unavailable();return;}
+      element.textContent="Загружаю график…";
+      try{await loadChartLibrary(retry===true);}catch(error){if(current())unavailable();return;}
+    }
+    // Read the current state only after loading; never retain a monetary snapshot across await.
+    if(!current())return;
+    if(!chartInstance){element.replaceChildren();chartInstance=window.echarts.init(element,null,{renderer:"canvas"});}
     const rows=dayRows(),today=moscowDay(),css=getComputedStyle(document.body);
     const muted=css.getPropertyValue("--muted").trim(),ink=css.getPropertyValue("--ink").trim();
     let total=0,planned=0;
@@ -2135,8 +3157,18 @@
     if(!amountsVisible){if(list){list.replaceChildren();list.hidden=true;}filters.hidden=true;resetPaymentHistoryFilters();if(button){button.disabled=true;button.textContent="Загрузить историю";button.setAttribute("aria-expanded","false");}text("payment-history-note","История выплат скрыта. Покажи суммы, чтобы открыть её.");return;}
     button.disabled=false;
     if(paymentHistoryData===null){list.hidden=true;filters.hidden=true;button.textContent="Загрузить историю";button.setAttribute("aria-expanded","false");text("payment-history-note","Последние 60 поступлений по всем рабочим месяцам. Загружаются только после нажатия.");return;}
-    list.replaceChildren();list.hidden=false;filters.hidden=false;button.textContent="Обновить историю";button.setAttribute("aria-expanded","true");
+    list.replaceChildren();list.hidden=false;button.textContent="Обновить историю";button.setAttribute("aria-expanded","true");
     const rows=paymentHistoryData.payments||[];
+    filters.hidden=!rows.length;
+    if(!rows.length){
+      resetPaymentHistoryFilters();
+      text("payment-history-note","Поступлений пока нет.");
+      const empty=append(list,"div","payment-history-empty");
+      append(empty,"p","muted","Запиши полученную сумму — она появится здесь.");
+      const add=append(empty,"button","text-button","Записать поступление");
+      add.type="button";add.id="payment-history-add";add.onclick=()=>openChatDestination("payment");
+      return;
+    }
     const months=[...new Set(rows.map(row=>row.work_month))].sort((a,b)=>b.localeCompare(a));
     if(paymentHistoryMonth!=="all"&&!months.includes(paymentHistoryMonth))paymentHistoryMonth="all";
     const monthSelect=byId("payment-history-month");monthSelect.replaceChildren();
@@ -2160,7 +3192,6 @@
     byId("payment-history-reset").hidden=!activeFilters;
     const countLabel=activeFilters?"Показано "+filtered.length+" из "+rows.length+" "+plural(rows.length,["записи","записей","записей"]):rows.length+" "+plural(rows.length,["запись","записи","записей"]);
     text("payment-history-note",rows.length?countLabel+" · "+money(total)+(paymentHistoryData.has_more&&!activeFilters?" · показаны последние 60":""):"Поступлений пока нет.");
-    if(!rows.length){append(list,"p","muted","История выплат пока пустая.");return;}
     if(!filtered.length){append(list,"p","muted","По фильтру записей нет. Измени запрос или сбрось фильтры.");return;}
     const groups=new Map();
     for(const row of filtered){if(!groups.has(row.work_month))groups.set(row.work_month,[]);groups.get(row.work_month).push(row);}
@@ -2188,12 +3219,23 @@
     }catch(error){if(sequence!==paymentHistorySequence||error.name==="AbortError")return;text("payment-history-note",error.message+" Попробуй ещё раз.");}
     finally{if(sequence===paymentHistorySequence)button.disabled=!amountsVisible;}
   }
-  function drawAnnualChart(){
+  async function drawAnnualChart(retry=false){
     const element=byId("annual-finance-chart");
+    const sequence=++annualChartRenderSequence,epoch=sessionLockEpoch;
     if(!annualData||!amountsVisible||byId("annual-panel").hidden){annualChartInstance?.clear();element.hidden=true;text("annual-finance-note","Покажи суммы, чтобы увидеть годовую динамику.");return;}
+    const current=()=>sequence===annualChartRenderSequence&&epoch===sessionLockEpoch&&chartViewAvailable()&&
+      Boolean(annualData)&&amountsVisible&&!byId("annual-panel").hidden&&byId("salary-analytics-details").open;
+    if(!current())return;
     element.hidden=false;
-    if(!window.echarts){text("annual-finance-note","Годовой график недоступен. Сравнение доступно в списке месяцев.");return;}
-    if(!annualChartInstance)annualChartInstance=echarts.init(element,null,{renderer:"canvas"});
+    if(!element.clientWidth)return;
+    if(!window.echarts?.init){
+      const unavailable=()=>{element.replaceChildren();text("annual-finance-note","Не удалось загрузить годовой график. Сравнение доступно в списке месяцев. Закрой и открой «Годовую динамику», чтобы повторить.");};
+      if(chartLibraryFailed&&retry!==true){unavailable();return;}
+      element.textContent="Загружаю годовой график…";
+      try{await loadChartLibrary(retry===true);}catch(error){if(current())unavailable();return;}
+    }
+    if(!current()||!element.clientWidth)return;
+    if(!annualChartInstance){element.replaceChildren();annualChartInstance=window.echarts.init(element,null,{renderer:"canvas"});}
     const css=getComputedStyle(document.body),months=annualData.months;
     annualChartInstance.setOption({animation:false,backgroundColor:"transparent",
       color:[css.getPropertyValue("--accent").trim(),css.getPropertyValue("--positive").trim()],
@@ -2208,7 +3250,7 @@
         {name:"Получено",type:"bar",data:months.map(m=>m.received),barMaxWidth:18,itemStyle:{borderRadius:[3,3,0,0]}}]},true);
     annualChartInstance.resize();text("annual-finance-note","Начисления и внесённые поступления по рабочим месяцам. Прогноз в график не включён.");
   }
-  function paintAnnualSummary(data){
+  function paintAnnualSummary(data,retryChart=false){
     const year=data.year;
     text("annual-status",year+" · "+data.shifts+" закрытых смен"+(connected?"":" · вымышленные данные"));
     const metrics=byId("annual-metrics");metrics.replaceChildren();
@@ -2217,7 +3259,7 @@
       ["Отработано",formatHours(data.hours)],
       ["Начислено с корректировками",money(data.total)],
       ["Получено",money(data.received)],
-      [annualDifference>0.01?"Ещё не получено":annualDifference< -0.01?"Получено сверх начисленного":"Разница",money(Math.abs(annualDifference))]
+      [!amountsVisible?"Разница":annualDifference>0.01?"Ещё не получено":annualDifference< -0.01?"Получено сверх начисленного":"Разница",money(Math.abs(annualDifference))]
     ]){
       const card=append(metrics,"article","metric");append(card,"span","",label);append(card,"strong","",value);
     }
@@ -2226,13 +3268,15 @@
       const row=append(months,"button","annual-month");
       const left=append(row,"span");append(left,"strong","",MONTHS[Number(m.month.slice(5))-1]);append(left,"small","",formatHours(m.hours)+" · "+m.shifts+" смен");
       const right=append(row,"span");append(right,"strong","",money(m.earned));append(right,"small","","За часы · получено "+money(m.received));
-      row.onclick=()=>{currentMonth=m.month;selectedDay=m.month+"-01";resetAnnual();reload();};
+      row.onclick=async()=>{if(await changeCalendarMonth(m.month))resetAnnual();};
     });
-    requestAnimationFrame(drawAnnualChart);
+    requestAnimationFrame(()=>drawAnnualChart(retryChart));
   }
   function resetAnnual(){
-    annualSequence++;annualController?.abort();annualData=null;
+    annualChartRenderSequence++;
+    annualSequence++;annualController?.abort();annualData=null;paintDashboardAverage();
     byId("annual-metrics").replaceChildren();byId("annual-months").replaceChildren();annualChartInstance?.clear();
+    if(!annualChartInstance)byId("annual-finance-chart").replaceChildren();
     byId("annual-finance-chart").hidden=true;text("annual-finance-note","");text("annual-status","");byId("annual-panel").hidden=true;
     byId("annual-toggle").setAttribute("aria-expanded","false");text("annual-toggle","Открыть год");
   }
@@ -2251,7 +3295,7 @@
       }
       if(sequence!==annualSequence||!state||Number(state.month.slice(0,4))!==year)return;
       if(data.year!==year||!Array.isArray(data.months)||data.months.length!==12)throw Error("Неверный ответ годовой сводки.");
-      annualData=data;paintAnnualSummary(data);
+      annualData=data;paintAnnualSummary(data,true);paintDashboardAverage();
     }catch(error){
       if(sequence!==annualSequence||error.name==="AbortError")return;
       if(error.status===403){resetAnnual();closeDay(true);state=null;bulkDraft=null;paintBulk();query(".shell").classList.add("auth-blocked");byId("connection-banner").hidden=false;text("connection-error",error.message);setStatus(false,"Нет доступа");return;}
@@ -2259,6 +3303,10 @@
     }
   }
   byId("annual-toggle").onclick=()=>{if(byId("annual-panel").hidden)loadAnnual();else resetAnnual();};
+  byId("salary-analytics-details")?.addEventListener("toggle",()=>{
+    if(byId("salary-analytics-details")?.open&&annualData)requestAnimationFrame(()=>drawAnnualChart(true));
+    else{annualChartRenderSequence++;annualChartInstance?.clear();}
+  });
   byId("payment-history-load").onclick=loadPaymentHistory;
   byId("payment-history-search").oninput=event=>{paymentHistorySearch=event.target.value;paintPaymentHistory();};
   byId("payment-history-month").onchange=event=>{paymentHistoryMonth=event.target.value;paintPaymentHistory();};
@@ -2267,7 +3315,7 @@
   paintPaymentHistory();
 
   document.querySelectorAll("[data-nav]").forEach(btn=>{
-    btn.addEventListener("click",()=>{if(btn.dataset.mode)setCalendarMode(btn.dataset.mode);navigate(btn.dataset.nav);});
+    btn.addEventListener("click",async()=>{if(btn.dataset.mode&&!await setCalendarMode(btn.dataset.mode))return;navigate(btn.dataset.nav);});
     btn.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&btn.tagName!=="BUTTON"){e.preventDefault();navigate(btn.dataset.nav);}});
   });
 
@@ -2276,20 +3324,21 @@
   byId("table-filter").onchange=e=>{tableFilter=e.target.value;paintTable();};
   byId("table-sort").onchange=e=>{tableSort=e.target.value;paintTable();};
   byId("table-search").oninput=e=>{tableSearch=e.target.value;paintTable();};
-  byId("chart-money").onclick=()=>{if(!amountsVisible){notify("Покажи суммы глазом, чтобы увидеть график начислений.");return;}chartMetric="money";byId("chart-money").setAttribute("aria-pressed","true");byId("chart-hours").setAttribute("aria-pressed","false");drawChart();};
-  byId("chart-hours").onclick=()=>{chartMetric="hours";byId("chart-money").setAttribute("aria-pressed","false");byId("chart-hours").setAttribute("aria-pressed","true");drawChart();};
+  byId("chart-money").onclick=()=>{if(!amountsVisible){notify("Покажи суммы глазом, чтобы увидеть график начислений.");return;}chartMetric="money";byId("chart-money").setAttribute("aria-pressed","true");byId("chart-hours").setAttribute("aria-pressed","false");drawChart(true);};
+  byId("chart-hours").onclick=()=>{chartMetric="hours";byId("chart-money").setAttribute("aria-pressed","false");byId("chart-hours").setAttribute("aria-pressed","true");drawChart(true);};
   byId("day-close").onclick=closeDay;
   byId("day-sheet").onclick=e=>{if(e.target===byId("day-sheet"))closeDay();};
   byId("return-chat").onclick=returnToChat;
   document.addEventListener("keydown",e=>{
-    if(!byId("modal").hidden)return;
+    if(sessionLocked||!byId("modal").hidden)return;
     if(e.altKey&&e.shiftKey&&e.key.toLowerCase()==="h"&&amountsVisible){e.preventDefault();setAmountsVisible(false);notify("Суммы скрыты сочетанием Alt+Shift+H.");return;}
     if(byId("day-sheet").hidden)return;
     if(e.key==="Escape"){e.preventDefault();closeDay();}
     if(e.key==="Tab"){
-      const items=[...byId("day-sheet").querySelectorAll("button:not(:disabled),input:not(:disabled),summary")].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=="hidden"),first=items[0],last=items.at(-1);
-      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
-      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+      const items=dialogTabStops(byId("day-sheet")),first=items[0],last=items.at(-1),active=document.activeElement;
+      if(!first){e.preventDefault();byId("day-heading").focus();}
+      else if(e.shiftKey&&(active===first||!items.includes(active))){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&(active===last||!items.includes(active))){e.preventDefault();first.focus();}
     }
   });
   window.addEventListener("resize",()=>{chartInstance?.resize();annualChartInstance?.resize();});
@@ -2300,16 +3349,64 @@
   readingObserver.observe(document.documentElement);
   const navObserver=new ResizeObserver(entries=>{const h=entries[0].target.getBoundingClientRect().height;document.documentElement.style.setProperty("--nav-height",h+"px");});
   navObserver.observe(query(".bottom-nav"));
-  try{tg?.BackButton?.onClick?.(()=>!byId("workspace-sheet").hidden?closeWorkspace():closeDay());}catch(e){}
+  try{tg?.BackButton?.onClick?.(()=>!byId("workspace-sheet").hidden?workspaceBack():!byId("day-sheet").hidden?closeDay():byId("mn-schedule-content")?.dataset.open==="true"?setScheduleDrawer(false,true):closeDay());}catch(e){}
 
   // All routine entry forms stay in this Mini App. Chat remains an explicit optional link.
   let workspaceData=null,workspaceView="money",workspaceDirty=false,workspaceBusy=false,workspaceSequence=0,workspaceFocus=null,workspaceBlob=null,workspaceSection="money",workspaceLeaving=false;
+  let workspaceRecord=null,workspacePrivacyFocus=null,closingConfirmationActive=false;
+  const workspaceEditors=["payment","adjustment","rate","default_break"];
+  const workspaceMoneyEditors=["payment","adjustment","rate"];
+  let workspaceReport=null,workspaceReportGeneration=0,workspaceReportBuild=null;
   const workspaceKinds=["save_payment","save_adjustment","void_money","restore_money","set_rate","remove_future_rate","set_default_break","create_series","cancel_series"];
   const adjustmentNames={bonus:"Премия",allowance:"Доплата",reimbursement:"Возмещение",deduction:"Удержание"};
   function workspaceError(message){text("workspace-error",message);}
+  function hasUnsavedWork(){
+    return Boolean(pendingRequest||workspaceDirty||actualDraft?.dirty||recoveryDraft?.dirty||planDraft?.dirty||breakPanel?.dirty||bulkNeedsDiscard());
+  }
+  function syncClosingConfirmation(){
+    const needed=hasUnsavedWork();
+    if(needed===closingConfirmationActive)return;
+    try{
+      if(typeof tg?.enableClosingConfirmation!=="function"||typeof tg?.disableClosingConfirmation!=="function"||tg?.isVersionAtLeast?.("6.2")===false)return;
+      if(needed)tg.enableClosingConfirmation();else tg.disableClosingConfirmation();
+      closingConfirmationActive=needed;
+    }catch(e){}
+  }
+  function syncWorkspacePrivacy(){
+    const sheet=byId("workspace-sheet"),scroll=sheet.querySelector(".workspace-scroll");
+    const locked=!sheet.hidden&&!amountsVisible&&workspaceMoneyEditors.includes(workspaceView)&&Boolean(scroll.querySelector("form"));
+    if(locked&&!sheet.classList.contains("privacy-locked")&&scroll.contains(document.activeElement)){
+      workspacePrivacyFocus=document.activeElement;sheet.querySelector("[data-money-toggle]").focus({preventScroll:true});
+    }
+    const wasLocked=sheet.classList.contains("privacy-locked");
+    sheet.classList.toggle("privacy-locked",locked);byId("workspace-privacy-lock").hidden=!locked;
+    if(wasLocked&&!locked&&!sheet.hidden&&amountsVisible&&!sessionLocked){
+      if(workspacePrivacyFocus?.isConnected)workspacePrivacyFocus.focus({preventScroll:true});
+      workspacePrivacyFocus=null;
+    }
+  }
+  function focusWorkspaceView(){
+    const view=workspaceView,sequence=workspaceSequence;
+    requestAnimationFrame(()=>{
+      if(view!==workspaceView||sequence!==workspaceSequence||sessionLocked||byId("workspace-sheet").hidden||!byId("modal").hidden)return;
+      const input=workspaceEditors.includes(view)?[...byId("workspace-content").querySelectorAll("input:not(:disabled),select:not(:disabled),button:not(:disabled)")].find(el=>el.getClientRects().length&&!el.closest("fieldset:disabled")):null;
+      (input||byId("workspace-heading")).focus({preventScroll:true});
+    });
+  }
+  async function workspaceBack(){
+    if(sessionLocked)return;
+    if(!byId("modal").hidden){byId("modal-cancel").click();return;}
+    if(workspaceEditors.includes(workspaceView))await switchWorkspaceSection(workspaceSection);
+    else await closeWorkspace();
+  }
   function workspaceNavigation(){
     const labels={money:"Деньги",plan:"График",reports:"Отчёты",settings:"Настройки",activity:"Журнал"};
-    text("workspace-context",labels[workspaceSection]||"Мои смены");
+    text("workspace-context",labels[workspaceSection]||"Ритм");
+    const editor=workspaceEditors.includes(workspaceView);
+    byId("workspace-sheet").dataset.mode=editor?"editor":"overview";
+    byId("workspace-sheet").dataset.sceneView=["money","plan","reports","settings","activity"].includes(workspaceSection)?workspaceSection:"settings";
+    byId("workspace-context").hidden=editor;
+    byId("workspace-nav").hidden=editor;byId("workspace-refresh").hidden=editor;
     document.querySelectorAll("#workspace-nav button").forEach(b=>{
       const active=b.dataset.section===workspaceSection;b.setAttribute("aria-current",active?"page":"false");
       b.disabled=commandBusy||workspaceBusy||Boolean(pendingRequest);
@@ -2320,13 +3417,14 @@
     workspaceLeaving=true;
     try{
       if(workspaceDirty&&!await modal("Уйти без сохранения?","Введённые значения ещё не сохранены. Отмена оставит форму открытой."))return;
+      if(sessionLocked||byId("workspace-sheet").hidden)return;
       workspaceDirty=false;workspaceSection=section;renderWorkspace(section);
       byId("workspace-heading").focus({preventScroll:true});
     }finally{workspaceLeaving=false;}
   }
   function showWorkspaceBack(section){
     const button=byId("workspace-back");button.hidden=false;
-    button.textContent=section==="settings"?"‹ Ставка и перерыв":"‹ Все записи денег";
+    button.textContent=section==="settings"?"‹ К настройкам":"‹ К записям денег";
     button.onclick=()=>switchWorkspaceSection(section);
   }
   function localDateLabel(value){
@@ -2335,16 +3433,28 @@
   }
   function monthName(value){return MONTHS[Number(value.slice(5))-1]+" "+value.slice(0,4);}
   function normalAmount(value){return String(value).replace(/[\s\u00a0\u202f]/g,"").replace(",",".");}
+  function suggestedPaymentPeriod(paidOn){
+    // Transparent editable suggestion for a common two-part payroll cycle.
+    // It is NOT a claim about the employer's actual accounting rules.
+    const month=paidOn.slice(0,7),day=Number(paidOn.slice(8));
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)||day<1||day>31)return {work_month:currentMonth,period:1};
+    if(day>15)return {work_month:month,period:1};
+    const [year,number]=month.split("-").map(Number),prev=new Date(Date.UTC(year,number-2,1));
+    return {work_month:prev.getUTCFullYear()+"-"+pad(prev.getUTCMonth()+1),period:2};
+  }
   function validateAmount(input){
     const value=normalAmount(input.value);
     input.setCustomValidity(!value?"":!/^\d{1,7}(?:\.\d{1,2})?$/.test(value)||Number(value)<=0||Number(value)>1000000?"Введи сумму от 0,01 до 1 000 000 ₽, не больше двух знаков после запятой.":"");
   }
   function workspaceFieldsBusy(){
     workspaceNavigation();
+    syncClosingConfirmation();
     byId("workspace-sheet").setAttribute("aria-busy",String(commandBusy||workspaceBusy));
     const blocked=commandBusy||Boolean(pendingRequest)||workspaceBusy;
     byId("workspace-content").querySelectorAll("fieldset,button,#activity-category").forEach(e=>e.disabled=blocked);
+    syncWorkspaceReportControls();
     byId("workspace-close").disabled=commandBusy||workspaceBusy;
+    byId("workspace-back").disabled=blocked;
     byId("workspace-refresh").disabled=blocked;
     byId("workspace-retry").hidden=!pendingRequest;
     byId("workspace-retry").disabled=commandBusy||!fresh||loading||!navigator.onLine;
@@ -2364,15 +3474,17 @@
   }
   function workspaceDemo(){return {month:state?.month||currentMonth,today:moscowDay(),revision:"",payments:[],adjustments:[],archives:[],rates:[],current_rate:280,default_break_minutes:30,series:[]};}
   async function openWorkspace(kind="money"){
-    if(commandBusy)return;
+    if(commandBusy||sessionLocked)return;
     if(connected&&(!state||!fresh||loading)){notify("Сначала дождись загрузки данных.");return;}
     if(!byId("day-sheet").hidden){await closeDay();if(!byId("day-sheet").hidden)return;}
-    workspaceFocus=document.activeElement;workspaceDirty=false;workspaceView=kind;workspaceSection=["payment","adjustment","money"].includes(kind)?"money":kind;
+    workspaceFocus=document.activeElement;workspaceDirty=false;workspaceRecord=null;workspacePrivacyFocus=null;workspaceView=kind;workspaceSection=["payment","adjustment","money"].includes(kind)?"money":kind;
     byId("workspace-sheet").hidden=false;query("main").inert=true;document.body.classList.add("modal-open");
+    byId("workspace-sheet").classList.remove("privacy-locked");byId("workspace-privacy-lock").hidden=true;
     byId("workspace-close").focus();try{tg?.BackButton?.show?.();}catch(e){}
     await loadWorkspace(kind);
   }
   async function loadWorkspace(view=workspaceView){
+    clearWorkspaceReport();
     workspaceView=view;workspaceDirty=false;workspaceHeading("Загрузка…");
     const sequence=++workspaceSequence,box=byId("workspace-content");box.replaceChildren();
     append(box,"p","muted","Загружаем актуальные данные…");workspaceBusy=true;workspaceFieldsBusy();
@@ -2393,41 +3505,46 @@
     }finally{if(sequence===workspaceSequence){workspaceBusy=false;workspaceFieldsBusy();}}
   }
   async function closeWorkspace(force=false){
+    if(force!==true&&sessionLocked)return;
     if(force!==true&&!byId("modal").hidden){byId("modal-cancel").click();return;}
     if(force!==true&&(commandBusy||workspaceBusy))return;
     if(force!==true&&workspaceLeaving)return;
     if(force!==true&&workspaceDirty&&!pendingRequest){
       workspaceLeaving=true;const discard=await modal("Закрыть без сохранения?","Изменения ещё не записаны. Отмена вернёт тебя к форме.");workspaceLeaving=false;if(!discard)return;
     }
-    workspaceSequence++;activityEpoch++;workspaceDirty=false;workspaceData=null;workspaceBusy=false;
-    if(workspaceBlob){URL.revokeObjectURL(workspaceBlob);workspaceBlob=null;}
+    workspaceSequence++;activityEpoch++;workspaceDirty=false;workspaceData=null;workspaceBusy=false;workspaceRecord=null;workspacePrivacyFocus=null;
+    clearWorkspaceReport();
     byId("workspace-sheet").hidden=true;byId("workspace-content").replaceChildren();workspaceError("");
-    query("main").inert=!byId("day-sheet").hidden;if(byId("day-sheet").hidden)document.body.classList.remove("modal-open");
-    if(workspaceFocus?.isConnected&&force!==true)workspaceFocus.focus();try{tg?.BackButton?.hide?.();}catch(e){}
+    syncWorkspacePrivacy();syncClosingConfirmation();
+    query("main").inert=sessionLocked||!byId("day-sheet").hidden;if(byId("day-sheet").hidden)document.body.classList.remove("modal-open");
+    if(workspaceFocus?.isConnected&&force!==true&&!sessionLocked)workspaceFocus.focus();try{tg?.BackButton?.hide?.();}catch(e){}
   }
   function wsForm(box,label,submitHandler){
     const returnSection=workspaceSection;
     const form=append(box,"form","ws-form"),fields=append(form,"fieldset"),area=append(fields,"div","ws-fields");form.id="workspace-form";
-    form.oninput=()=>{workspaceDirty=true;workspaceError("");};
+    form.oninput=()=>{workspaceDirty=true;workspaceError("");syncClosingConfirmation();};
     const buttons=append(fields,"div","ws-actions"),save=append(buttons,"button","main-action",label);save.type="submit";save.id="ws-save";
-    wsButton(buttons,"Отмена",async()=>{if(workspaceDirty&&!await modal("Отменить ввод?","Введённые значения не будут сохранены."))return;workspaceDirty=false;if(returnSection==="plan")await closeWorkspace();else renderWorkspace(returnSection);});
+    wsButton(buttons,"Отмена",()=>returnSection==="plan"?closeWorkspace():switchWorkspaceSection(returnSection));
     form.onsubmit=async event=>{event.preventDefault();workspaceError("");if(commandBusy||pendingRequest||workspaceBusy)return;try{await submitHandler(Object.fromEntries(new FormData(form)),fields);}catch(error){workspaceError(error.message);}};
     return {form,fields,area,save};
   }
-  function renderWorkspace(view){
+  function renderWorkspace(view,record=null){
+    clearWorkspaceReport();
     if(view!=="activity")activityEpoch++;
-    workspaceSection=["payment","adjustment","money"].includes(view)?"money":view;
-    workspaceView=view;workspaceDirty=false;const box=byId("workspace-content");box.replaceChildren();workspaceError("");
+    workspaceSection=["payment","adjustment","money"].includes(view)?"money":["rate","default_break","settings"].includes(view)?"settings":view;
+    workspaceView=view;workspaceRecord=record;workspaceDirty=false;workspacePrivacyFocus=null;const box=byId("workspace-content");box.replaceChildren();workspaceError("");
     if(!connected)append(box,"p","plan-history-note","Демонстрация. Формы можно посмотреть; реальные записи не сохраняются.");
     if(!amountsVisible&&["money","settings","activity"].includes(view))append(box,"p","money-privacy-tip","Суммы скрыты. Нажми на глаз. Время автоскрытия настраивается в разделе «Ещё».");
-    if(view==="payment")renderMoneyForm(box,"payment");
-    else if(view==="adjustment")renderMoneyForm(box,"adjustment");
+    if(view==="payment")renderMoneyForm(box,"payment",record);
+    else if(view==="adjustment")renderMoneyForm(box,"adjustment",record);
+    else if(view==="rate")renderRateForm(box,record);
+    else if(view==="default_break")renderDefaultBreakForm(box);
     else if(view==="settings")renderWorkspaceSettings(box);
     else if(view==="plan")renderSeries(box);
     else if(view==="reports")renderReports(box);
     else if(view==="activity")renderActivity(box);
     else renderMoneyList(box);
-    workspaceFieldsBusy();
+    syncWorkspacePrivacy();workspaceFieldsBusy();focusWorkspaceView();
   }
   function moneyLabel(kind,row){return kind==="payment"?`${money(row.amount_rub)} · ${row.paid_on} · ${row.period===1?"1–15":"16–конец"} · за ${row.work_month}`:`${adjustmentNames[row.category]} · ${money(row.amount_rub)} · ${row.day}`;}
   function renderMoneyList(box){
@@ -2437,7 +3554,7 @@
       append(box,"h3","ws-section",title);
       if(!rows.length)append(box,"p","muted","За выбранный месяц записей нет.");
       for(const row of rows){const card=append(box,"article","ws-record");append(card,"strong","ws-record-amount",money(row.amount_rub));append(card,"p","ws-record-meta",kind==="payment"?"Поступление · "+localDateLabel(row.paid_on)+" · "+(row.period===1?"1–15 число":"16–конец месяца"):adjustmentNames[row.category]+" · "+localDateLabel(row.day));if(row.note)append(card,"p","plan-note",amountsVisible?row.note:"Комментарий скрыт");
-        const actions=append(card,"div","context-actions");wsButton(actions,"Изменить",()=>{box.replaceChildren();renderMoneyForm(box,kind,row);workspaceFieldsBusy();},"small-switch");
+        const actions=append(card,"div","context-actions");wsButton(actions,"Изменить",()=>renderWorkspace(kind,row),"small-switch");
         wsButton(actions,"Отменить запись",async()=>{await runWrite({action:"void_money",kind,record_id:row.id,expected_revision:workspaceData.revision,nonce:newNonce()},"Исключить ошибочную запись?",moneyLabel(kind,row)+"\n\n"+(kind==="payment"?"Изменится только учёт полученных денег. Это не возврат и не банковская операция.":"Эта корректировка перестанет входить в начисление.")+"\nПолная запись останется в архиве; её можно восстановить.");},"text-button");
       }
     }
@@ -2447,22 +3564,85 @@
     append(box,"p","plan-note","Начисления и поступления — разные показатели. Никаких операций с банковским счётом.");
   }
   function renderMoneyForm(box,kind,old=null){
-    workspaceView="money";workspaceHeading((old?"Изменить":"Добавить")+(kind==="payment"?" поступление":" корректировку"));showWorkspaceBack("money");
+    workspaceHeading((old?"Изменить":"Добавить")+(kind==="payment"?" поступление":" корректировку"));showWorkspaceBack("money");
     if(!amountsVisible){
       append(box,"p","money-privacy-tip","Денежная форма закрыта для посторонних. Чтобы проверить сумму и сохранить запись, покажи суммы кнопкой с глазом.");
-      wsButton(box,"Показать суммы и продолжить",()=>{setAmountsVisible(true);box.replaceChildren();renderMoneyForm(box,kind,old);workspaceFieldsBusy();},"main-action");
+      wsButton(box,"Показать суммы и продолжить",()=>setAmountsVisible(true),"main-action");
       return;
     }
-    append(box,"p","plan-note",kind==="payment"?"Запись о деньгах, которые уже получены. Часы и начисления не изменятся.":"Отдельная сумма к начислению. Приход, уход и полученные деньги не меняются.");
+    append(box,"p","plan-note",kind==="payment"?(old?"Запись поступления не меняет рабочие часы и начисления.":"Введи только сумму. Дату и расчётный период предложим автоматически."):"Отдельная сумма к начислению. Приход, уход и полученные деньги не меняются.");
     if(old)append(box,"p","actual-before","Было: "+moneyLabel(kind,old));
     const expected=workspaceData.revision,month=workspaceData.month,today=workspaceData.today;
-    const {area}=wsForm(box,"Сохранить",async values=>{
+    const quick=kind==="payment"&&!old;
+    const {form,area}=wsForm(box,quick?"Записать поступление":"Сохранить",async values=>{
       const candidate={action:kind==="payment"?"save_payment":"save_adjustment",record_id:old?.id??null,amount:normalAmount(values.amount),note:values.note,expected_revision:expected,nonce:newNonce()};
       if(kind==="payment")Object.assign(candidate,{work_month:values.work_month,period:Number(values.period),paid_on:values.paid_on});
       else Object.assign(candidate,{day:values.day,category:values.category});
       const after=kind==="payment"?`${candidate.amount} ₽ · ${candidate.paid_on} · за ${candidate.work_month}, часть ${candidate.period}`:`${adjustmentNames[candidate.category]} · ${candidate.amount} ₽ · ${candidate.day}`;
-      await runWrite(candidate,old?"Подтвердить исправление?":"Сохранить запись?",(old?"Было: "+moneyLabel(kind,old)+"\n\n":"")+"Будет: "+after+(candidate.note?"\nКомментарий: "+candidate.note:"")+"\n\n"+(kind==="payment"?"Это запись поступления, не начисление и не банковский перевод.":"Корректировка изменит итог начисления. Реальные часы останутся прежними."));
+      if(quick&&(workspaceData.payments||[]).some(row=>row.paid_on===candidate.paid_on&&row.work_month===candidate.work_month&&row.period===candidate.period&&Number(row.amount_rub)===Number(candidate.amount)))
+        throw Error("Такое поступление уже записано. Проверь историю выплат, чтобы не создать дубль.");
+      await runWrite(candidate,old?"Подтвердить исправление?":"Сохранить запись?",(old?"Было: "+moneyLabel(kind,old)+"\n\n":"")+"Будет: "+after+(candidate.note?"\nКомментарий: "+candidate.note:"")+"\n\n"+(kind==="payment"?"Это запись поступления, не начисление и не банковский перевод.":"Корректировка изменит итог начисления. Реальные часы останутся прежними."),!quick);
     });
+    if(quick){
+      area.classList.add("ws-quick-payment");
+      const amount=wsInput(area,"Сколько пришло, ₽","amount","text","");
+      amount.inputMode="decimal";amount.required=true;amount.maxLength=18;
+      amount.placeholder="0";
+      amount.oninput=()=>validateAmount(amount);
+      amount.onblur=()=>{if(amount.value)amount.value=normalAmount(amount.value).replace(".",",");validateAmount(amount);};
+      validateAmount(amount);
+      const dates=append(area,"div","ws-payment-dates");
+      dates.setAttribute("role","group");dates.setAttribute("aria-label","Когда пришли деньги");
+      const previousDay=new Date(today+"T12:00:00Z");previousDay.setUTCDate(previousDay.getUTCDate()-1);
+      const yesterday=previousDay.toISOString().slice(0,10);
+      const dateChoices=[["today","Сегодня",today],["yesterday","Вчера",yesterday],["custom","Другая дата",null]].map(([key,label,value])=>{
+        const button=append(dates,"button","ws-date-choice",label);
+        button.type="button";button.id="ws-date-"+key;button.dataset.paymentDate=key;
+        button.setAttribute("aria-pressed","false");
+        return {key,value,button};
+      });
+      const preview=append(area,"p","ws-payment-assignment");
+      preview.setAttribute("role","status");preview.setAttribute("aria-live","polite");preview.setAttribute("aria-atomic","true");
+      const details=append(area,"details","ws-payment-options");
+      append(details,"summary","","Изменить дату или период");
+      const extra=append(details,"div","ws-payment-advanced");
+      const d=wsInput(extra,"Дата поступления","paid_on","date",today);
+      d.required=true;d.min="2000-01-01";d.max=today;
+      const initial=suggestedPaymentPeriod(today);
+      const m=wsInput(extra,"Рабочий месяц","work_month","month",initial.work_month);
+      m.required=true;m.min="2000-01";m.max="2100-12";
+      const p=wsSelect(extra,"Часть месяца","period",[[1,"1–15 число"],[2,"16–конец месяца"]],initial.period);
+      wsInput(extra,"Комментарий (необязательно)","note","text","Зарплата").maxLength=150;
+      let manuallyAdjusted=false;
+      const update=()=>{
+        for(const choice of dateChoices){
+          const selected=choice.key==="custom"?Boolean(d.value&&d.value!==today&&d.value!==yesterday):d.value===choice.value;
+          choice.button.setAttribute("aria-pressed",String(selected));
+        }
+        if(!d.value||!d.validity.valid){preview.textContent="Выбери дату получения денег — не позднее сегодня.";return;}
+        if(!manuallyAdjusted){
+          const suggested=suggestedPaymentPeriod(d.value);
+          m.value=suggested.work_month;p.value=String(suggested.period);
+        }
+        if(!m.value||!m.validity.valid){preview.textContent="Укажи рабочий месяц для этого поступления.";return;}
+        preview.textContent=(manuallyAdjusted?"Выбрано: ":"Предположительно: ")+localDateLabel(d.value)+" · за "+(p.value==="1"?"1–15 число":"16–конец")+" · "+monthName(m.value)+".";
+      };
+      for(const choice of dateChoices){
+        if(choice.value&&choice.value<d.min)choice.button.disabled=true;
+        choice.button.onclick=()=>{
+          if(choice.key==="custom"){details.open=true;d.focus();return;}
+          d.value=choice.value;workspaceDirty=true;workspaceError("");update();
+        };
+      }
+      // Reveal invalid advanced fields before native validation tries to focus them.
+      form.addEventListener("invalid",event=>{
+        if(details.contains(event.target)){details.open=true;requestAnimationFrame(()=>event.target.focus());}
+      },true);
+      d.onchange=update;
+      for(const input of [m,p])input.onchange=()=>{manuallyAdjusted=true;update();};
+      update();
+      return;
+    }
     if(kind==="payment"){
       const m=wsInput(area,"За рабочий месяц","work_month","month",old?.work_month||month);m.required=true;m.min="2000-01";m.max="2100-12";
       wsSelect(area,"Часть месяца","period",[[1,"1–15 число"],[2,"16–конец месяца"]],old?.period||1);
@@ -2476,32 +3656,33 @@
   }
   function renderWorkspaceSettings(box){
     workspaceHeading("Ставка и перерыв");append(box,"p","plan-note","Эти настройки не переписывают прошлые смены и их начисления.");
-    const rate=append(box,"article","ws-record");append(rate,"h3","","Сейчас: "+money(workspaceData.current_rate)+"/ч");wsButton(rate,"Новая ставка с будущей даты",()=>rateForm());
-    const br=append(box,"article","ws-record");append(br,"h3","","Перерыв новых смен: "+workspaceData.default_break_minutes+" мин");wsButton(br,"Изменить перерыв",()=>{
-      box.replaceChildren();workspaceHeading("Перерыв новых смен");showWorkspaceBack("settings");const expected=workspaceData.revision,before=workspaceData.default_break_minutes;
-      append(box,"p","plan-note","Только для новых смен. Уже открытая смена и история не изменятся.");
-      const {area}=wsForm(box,"Сохранить",v=>runWrite({action:"set_default_break",minutes:Number(v.minutes),expected_revision:expected,nonce:newNonce()},"Изменить перерыв?",`Было: ${before} мин. Будет: ${v.minutes} мин.\nТолько новые смены.`));
-      const input=wsInput(area,"Минуты","minutes","number",before);input.required=true;input.min=0;input.max=600;input.step=1;workspaceFieldsBusy();
-    });
+    const rate=append(box,"article","ws-record");append(rate,"h3","","Сейчас: "+money(workspaceData.current_rate)+"/ч");wsButton(rate,"Новая ставка с будущей даты",()=>renderWorkspace("rate"));
+    const br=append(box,"article","ws-record");append(br,"h3","","Перерыв новых смен: "+workspaceData.default_break_minutes+" мин");wsButton(br,"Изменить перерыв",()=>renderWorkspace("default_break"));
     const upcoming=workspaceData.rates.filter(r=>r.effective_from>workspaceData.today);
     if(upcoming.length)append(box,"h3","ws-section","Запланированные ставки");
-    for(const r of upcoming){const card=append(box,"article","ws-record");append(card,"strong","",r.effective_from+" · "+money(r.rate_rub)+"/ч");wsButton(card,"Изменить",()=>rateForm(r),"small-switch");wsButton(card,"Отменить будущую ставку",()=>runWrite({action:"remove_future_rate",effective_from:r.effective_from,expected_revision:workspaceData.revision,nonce:newNonce()},"Отменить будущую ставку?",`Ставка ${money(r.rate_rub)}/ч с ${r.effective_from} будет убрана. Продолжит действовать предыдущая ставка. Прошлые начисления сохраняются.`),"text-button");}
+    for(const r of upcoming){const card=append(box,"article","ws-record");append(card,"strong","",r.effective_from+" · "+money(r.rate_rub)+"/ч");wsButton(card,"Изменить",()=>renderWorkspace("rate",r),"small-switch");wsButton(card,"Отменить будущую ставку",()=>runWrite({action:"remove_future_rate",effective_from:r.effective_from,expected_revision:workspaceData.revision,nonce:newNonce()},"Отменить будущую ставку?",`Ставка ${money(r.rate_rub)}/ч с ${r.effective_from} будет убрана. Продолжит действовать предыдущая ставка. Прошлые начисления сохраняются.`),"text-button");}
     const history=append(box,"details","day-more");append(history,"summary","","История ставок · только просмотр");
     for(const r of workspaceData.rates.filter(r=>r.effective_from<=workspaceData.today))append(history,"p","plan-note",r.effective_from+" · "+money(r.rate_rub)+"/ч");
-    function rateForm(old){
-      box.replaceChildren();workspaceHeading("Ставка с будущей даты");showWorkspaceBack("settings");
-      if(!amountsVisible){
-        append(box,"p","money-privacy-tip","Ставка скрыта. Чтобы проверить или изменить её, покажи суммы кнопкой с глазом.");
-        wsButton(box,"Показать суммы и продолжить",()=>{setAmountsVisible(true);rateForm(old);},"main-action");return;
-      }
-      const expected=workspaceData.revision;
-      const tomorrow=new Date(workspaceData.today+"T12:00:00Z");tomorrow.setUTCDate(tomorrow.getUTCDate()+1);const min=tomorrow.toISOString().slice(0,10);
-      append(box,"p","plan-note","Ставка применяется по дате начала смены. Сегодняшние и прошлые начисления сохранятся.");
-      const {area}=wsForm(box,"Сохранить ставку",v=>runWrite({action:"set_rate",effective_from:v.effective_from,amount:v.amount.replace(",","."),expected_revision:expected,nonce:newNonce()},"Сохранить будущую ставку?",`С ${v.effective_from}: ${v.amount} ₽/ч.\nПрошлые начисления не пересчитаются.`));
-      const d=wsInput(area,"Начнёт действовать","effective_from","date",old?.effective_from||min);d.required=true;d.min=min;d.max="2100-12-31";d.readOnly=Boolean(old);
-      const a=wsInput(area,"Рублей в час","amount","text",old?.rate_rub||workspaceData.current_rate);a.required=true;a.inputMode="decimal";a.pattern="[0-9]{1,6}([.,][0-9]{1,2})?";workspaceFieldsBusy();
-    }
   }
+  function renderDefaultBreakForm(box){
+    workspaceHeading("Перерыв новых смен");showWorkspaceBack("settings");const expected=workspaceData.revision,before=workspaceData.default_break_minutes;
+    append(box,"p","plan-note","Только для новых смен. Уже открытая смена и история не изменятся.");
+    const {area}=wsForm(box,"Сохранить",v=>runWrite({action:"set_default_break",minutes:Number(v.minutes),expected_revision:expected,nonce:newNonce()},"Изменить перерыв?",`Было: ${before} мин. Будет: ${v.minutes} мин.\nТолько новые смены.`));
+    const input=wsInput(area,"Минуты","minutes","number",before);input.required=true;input.min=0;input.max=600;input.step=1;workspaceFieldsBusy();
+  }
+  function renderRateForm(box,old=null){
+    workspaceHeading("Ставка с будущей даты");showWorkspaceBack("settings");
+    if(!amountsVisible){
+      append(box,"p","money-privacy-tip","Ставка скрыта. Чтобы проверить или изменить её, покажи суммы кнопкой с глазом.");
+      wsButton(box,"Показать суммы и продолжить",()=>setAmountsVisible(true),"main-action");return;
+    }
+    const expected=workspaceData.revision;
+    const tomorrow=new Date(workspaceData.today+"T12:00:00Z");tomorrow.setUTCDate(tomorrow.getUTCDate()+1);const min=tomorrow.toISOString().slice(0,10);
+    append(box,"p","plan-note","Ставка применяется по дате начала смены. Сегодняшние и прошлые начисления сохранятся.");
+    const {area}=wsForm(box,"Сохранить ставку",v=>runWrite({action:"set_rate",effective_from:v.effective_from,amount:v.amount.replace(",","."),expected_revision:expected,nonce:newNonce()},"Сохранить будущую ставку?",`С ${v.effective_from}: ${v.amount} ₽/ч.\nПрошлые начисления не пересчитаются.`));
+    const d=wsInput(area,"Начнёт действовать","effective_from","date",old?.effective_from||min);d.required=true;d.min=min;d.max="2100-12-31";d.readOnly=Boolean(old);
+    const a=wsInput(area,"Рублей в час","amount","text",old?.rate_rub||workspaceData.current_rate);a.required=true;a.inputMode="decimal";a.pattern="[0-9]{1,6}([.,][0-9]{1,2})?";workspaceFieldsBusy();
+    }
   function renderSeries(box){
     workspaceHeading("Повторяющийся график");append(box,"p","plan-note","Сначала предпросмотр. Существующие планы, ручные исключения и фактическая работа не заменяются.");
     const {form,area,save}=wsForm(box,"Посмотреть даты",async values=>{
@@ -2530,7 +3711,12 @@
     const details=append(box,"details","day-more");append(details,"summary","","Созданные серии · "+workspaceData.series.length);
     for(const series of workspaceData.series){const card=append(details,"article","ws-record");append(card,"strong","",series.spec.start+" — "+series.spec.end);append(card,"p","plan-note",series.spec.pattern+" · "+(series.status==="active"?"Действует":"Отменена"));
       if(series.status==="active")wsButton(card,"Отменить будущую часть",async()=>{
-        if(commandBusy||pendingRequest||workspaceBusy)return;
+        if(commandBusy||pendingRequest||workspaceBusy||workspaceLeaving||sessionLocked)return;
+        if(workspaceDirty){
+          workspaceLeaving=true;
+          const discard=await modal("Перейти к отмене серии?","У тебя есть несохранённый новый график. При отмене существующей серии этот ввод не сохранится. Нажми «Отмена», чтобы продолжить заполнение.");
+          workspaceLeaving=false;if(!discard||sessionLocked||byId("workspace-sheet").hidden)return;
+        }
         workspaceBusy=true;workspaceFieldsBusy();
         try{const preview=await post("/mini/api/preview",{kind:"cancel_series",series_id:series.id});workspaceBusy=false;
           await runWrite({action:"cancel_series",series_id:series.id,expected_revision:preview.digest,nonce:newNonce()},"Отменить будущую часть графика?",`Будет снято дат: ${preview.days.length}. Сохранится: ${preview.kept.length}.\nПрошедшие, начавшиеся и изменённые вручную дни не удаляются.\n`+preview.days.join(", "));
@@ -2538,28 +3724,154 @@
       },"small-switch");
     }
   }
+  function clearWorkspaceReport(message=""){
+    // A new generation invalidates both prepared files and pending report responses.
+    workspaceReportGeneration++;
+    workspaceReport=null;
+    if(workspaceBlob){URL.revokeObjectURL(workspaceBlob);workspaceBlob=null;}
+    const output=byId("ws-report-result");
+    if(output){
+      output.replaceChildren();
+      if(message)append(output,"p","plan-note",message);
+    }
+  }
+  function workspaceReportVisible(sequence,generation){
+    return connected&&securityChecked&&!sessionLocked&&!document.hidden&&amountsVisible&&
+      (!securityEnabled||Boolean(securityToken))&&sequence===workspaceSequence&&
+      generation===workspaceReportGeneration&&workspaceView==="reports"&&!byId("workspace-sheet").hidden;
+  }
+  function workspaceReportCurrent(report){
+    return Boolean(report&&report===workspaceReport&&workspaceReportVisible(report.sequence,report.generation)&&
+      byId("ws-report_month")?.value===report.month&&byId("ws-report_format")?.value===report.format);
+  }
+  function reportFileShareable(file){
+    if(!file||typeof navigator.share!=="function"||typeof navigator.canShare!=="function")return false;
+    // Probe files alone: browsers may silently ignore unsupported ShareData members.
+    try{return navigator.canShare({files:[file]})===true;}catch(error){return false;}
+  }
+  function syncWorkspaceReportControls(){
+    const report=workspaceReport;
+    const blocked=commandBusy||Boolean(pendingRequest)||workspaceBusy||!workspaceReportCurrent(report)||Boolean(report?.sharing);
+    const share=byId("ws-report-share"),download=byId("ws-download");
+    if(share){
+      share.disabled=blocked||!report?.shareable;
+      share.textContent=report?.sharing?"Открывается меню…":"Поделиться файлом";
+      share.setAttribute("aria-busy",String(Boolean(report?.sharing)));
+    }
+    if(download){download.setAttribute("aria-disabled",String(blocked));download.tabIndex=blocked?-1:0;}
+  }
+  function validateWorkspaceReport(result,request){
+    const maxBytes=8*1024*1024,excel=request.format==="xlsx";
+    const name="workshifts-"+(request.format==="annual_pdf"?request.month.slice(0,4):request.month)+(excel?".xlsx":".pdf");
+    const mime=excel?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/pdf";
+    const invalid=()=>{throw Error("Не удалось проверить файл отчёта. Подготовь его заново.");};
+    if(!result||typeof result!=="object"||Array.isArray(result)||result.name!==name||result.mime!==mime||
+      !Number.isInteger(result.bytes)||result.bytes<1||result.bytes>maxBytes||
+      typeof result.base64!=="string"||result.base64.length!==4*Math.ceil(result.bytes/3)||
+      /[^A-Za-z0-9+/=]/.test(result.base64))invalid();
+    let decoded;
+    try{decoded=atob(result.base64);}catch(error){invalid();}
+    if(decoded.length!==result.bytes)invalid();
+    const raw=new Uint8Array(decoded.length);
+    for(let index=0;index<decoded.length;index++)raw[index]=decoded.charCodeAt(index);
+    const blob=new Blob([raw],{type:mime});
+    const file=typeof File==="function"?new File([blob],name,{type:mime}):null;
+    return {blob,file,name,mime,bytes:raw.length};
+  }
+  async function shareWorkspaceReport(generation){
+    const report=workspaceReport;
+    if(generation!==report?.generation||!workspaceReportCurrent(report)||report.sharing||
+      workspaceBusy||commandBusy||pendingRequest)return;
+    if(!reportFileShareable(report.file)){
+      report.shareable=false;byId("ws-report-share")?.remove();
+      text("ws-report-hint","На этом устройстве файл можно скачать кнопкой выше.");
+      return;
+    }
+    report.sharing=true;syncWorkspaceReportControls();
+    try{
+      // Keep the native call in the user's click; do not await a fetch or modal first.
+      await navigator.share({files:[report.file],title:"Отчёт «Ритм»"});
+      if(workspaceReportCurrent(report))text("ws-report-hint","Файл передан системному меню. Его также можно скачать.");
+    }catch(error){
+      if(workspaceReportCurrent(report)){
+        text("ws-report-hint",error?.name==="AbortError"?
+          "Файл готов. Его можно скачать или передать позже.":
+          "Не удалось открыть передачу файла. Его можно скачать кнопкой выше.");
+      }
+    }finally{
+      report.sharing=false;
+      if(workspaceReportCurrent(report))syncWorkspaceReportControls();
+    }
+  }
   function renderReports(box){
-    workspaceHeading("Скачать отчёт");append(box,"p","plan-note","Файл формируется здесь. Он содержит срез данных; редактирование скачанного файла не меняет бот.");
+    workspaceHeading("Отчёты и файлы");
+    append(box,"p","plan-note","Выбери период и формат, затем подготовь файл. После этого его можно скачать или передать через меню устройства.");
     const form=append(box,"form","ws-form"),fields=append(form,"fieldset"),area=append(fields,"div","ws-fields");
     const month=wsInput(area,"Период","report_month","month",workspaceData.month);month.min="2000-01";month.max="2100-12";month.required=true;
-    wsSelect(area,"Формат","report_format",[["xlsx","Excel за месяц"],["pdf","PDF за месяц"],["annual_pdf","PDF за выбранный год"]],"xlsx");
+    const format=wsSelect(area,"Формат","report_format",[["xlsx","Excel за месяц"],["pdf","PDF за месяц"],["annual_pdf","PDF за выбранный год"]],"xlsx");
     const button=append(fields,"button","main-action","Подготовить файл");button.id="ws-report-build";button.type="submit";
-    const output=append(box,"div","ws-preview");output.id="ws-report-result";
-    form.oninput=()=>{output.replaceChildren();if(workspaceBlob){URL.revokeObjectURL(workspaceBlob);workspaceBlob=null;}};
+    const output=append(box,"div","ws-preview");output.id="ws-report-result";output.setAttribute("aria-live","polite");
+    const clear=()=>{clearWorkspaceReport();workspaceError("");};
+    form.oninput=clear;form.onchange=clear;
     form.onsubmit=async event=>{
-      event.preventDefault();if(workspaceBusy||commandBusy)return;
-      if(!amountsVisible){workspaceError("Суммы скрыты. Покажи их глазом перед скачиванием отчёта с денежными данными.");return;}
+      event.preventDefault();if(workspaceBusy||commandBusy||pendingRequest||sessionLocked||document.hidden)return;
+      if(!amountsVisible){workspaceError("Суммы скрыты. Покажи их глазом перед подготовкой отчёта с денежными данными.");return;}
       if(!connected){workspaceError("Демо: личные файлы недоступны.");return;}
-      workspaceBusy=true;workspaceFieldsBusy();workspaceError("");output.replaceChildren();const sequence=workspaceSequence;
+      if(!securityChecked||(securityEnabled&&!securityToken))return;
+      if(!form.reportValidity())return;
+      const request={month:month.value,format:format.value};
+      if(!/^(?:20\d{2}|2100)-(?:0[1-9]|1[0-2])$/.test(request.month)||!["xlsx","pdf","annual_pdf"].includes(request.format)){
+        workspaceError("Выбери месяц и формат отчёта.");return;
+      }
+      clearWorkspaceReport();
+      const build={sequence:workspaceSequence,generation:workspaceReportGeneration};
+      workspaceReportBuild=build;workspaceBusy=true;workspaceFieldsBusy();workspaceError("");button.textContent="Подготавливаем…";
       try{
-        const result=await post("/mini/api/report",{month:month.value,format:form.elements.report_format.value});
-        if(sequence!==workspaceSequence||byId("workspace-sheet").hidden)return;
-        if(!amountsVisible){workspaceError("Суммы скрыты. Отчёт не открыт; покажи суммы и подготовь файл заново.");return;}
-        if(workspaceBlob)URL.revokeObjectURL(workspaceBlob);
-        const raw=Uint8Array.from(atob(result.base64),c=>c.charCodeAt(0));workspaceBlob=URL.createObjectURL(new Blob([raw],{type:result.mime}));
-        append(output,"p","plan-note","Файл готов. Нажми кнопку скачивания; сохранение файла выполняет Telegram или браузер.");
-        const link=append(output,"a","main-action ws-download","Скачать "+result.name);link.href=workspaceBlob;link.download=result.name;link.id="ws-download";
-      }catch(error){workspaceError(error.message);}finally{workspaceBusy=false;workspaceFieldsBusy();}
+        const result=await post("/mini/api/report",request);
+        if(!workspaceReportVisible(build.sequence,build.generation)||!output.isConnected)return;
+        if(month.value!==request.month||format.value!==request.format){clearWorkspaceReport();return;}
+        const prepared=validateWorkspaceReport(result,request);
+        workspaceBlob=URL.createObjectURL(prepared.blob);
+        workspaceReport={...prepared,...request,sequence:build.sequence,generation:build.generation,sharing:false,
+          shareable:reportFileShareable(prepared.file)};
+        append(output,"h3","ws-section","Файл готов");
+        append(output,"p","ws-report-meta",prepared.name);
+        const type=request.format==="xlsx"?"Excel":request.format==="annual_pdf"?"PDF за год":"PDF";
+        const period=request.format==="annual_pdf"?request.month.slice(0,4):monthName(request.month);
+        const size=prepared.bytes<1024?prepared.bytes+" Б":new Intl.NumberFormat("ru-RU",{maximumFractionDigits:1}).format(prepared.bytes/1024)+" КБ";
+        append(output,"p","plan-note",type+" · "+period+" · "+size);
+        const actions=append(output,"div","ws-report-actions");
+        const link=append(actions,"a","main-action ws-download","Скачать файл");
+        link.href=workspaceBlob;link.download=prepared.name;link.id="ws-download";
+        link.onclick=event=>{
+          if(!workspaceReportCurrent(workspaceReport)||workspaceReport?.generation!==build.generation||
+            link.href!==workspaceBlob||workspaceReport?.sharing||workspaceBusy||commandBusy||pendingRequest)event.preventDefault();
+        };
+        if(workspaceReport.shareable){
+          const share=wsButton(actions,"Поделиться файлом",()=>shareWorkspaceReport(build.generation));
+          share.id="ws-report-share";
+        }
+        const hint=append(output,"p","plan-note",workspaceReport.shareable?
+          "Приложение и получателя выберешь в системном меню.":
+          "Нажми «Скачать файл». Сохранение выполняет Telegram или браузер.");
+        hint.id="ws-report-hint";
+        append(output,"p","plan-note","Файл содержит срез данных. Его редактирование не меняет записи в кабинете.");
+      }catch(error){
+        if(workspaceReportVisible(build.sequence,build.generation)&&output.isConnected){
+          clearWorkspaceReport();workspaceError(error.message);
+        }
+      }finally{
+        // Privacy invalidation must still release this build's busy state; a newer
+        // workspace request or report build must never be unlocked by this callback.
+        if(workspaceReportBuild===build){
+          workspaceReportBuild=null;
+          if(build.sequence===workspaceSequence){
+            workspaceBusy=false;
+            if(button.isConnected)button.textContent="Подготовить файл";
+            workspaceFieldsBusy();syncWorkspaceReportControls();
+          }
+        }
+      }
     };
   }
   async function workspaceAfterWrite(candidate){
@@ -2586,16 +3898,18 @@
   byId("workspace-sheet").onclick=e=>{if(e.target===byId("workspace-sheet"))closeWorkspace();};
   document.querySelectorAll("[data-workspace]").forEach(button=>button.onclick=()=>openWorkspace(button.dataset.workspace));
   document.addEventListener("keydown",e=>{
-    if(byId("workspace-sheet").hidden||!byId("modal").hidden)return;
-    if(e.key==="Escape"){e.preventDefault();closeWorkspace();}
+    if(sessionLocked||byId("workspace-sheet").hidden||!byId("modal").hidden)return;
+    if(e.key==="Escape"){e.preventDefault();workspaceBack();}
     if(e.key==="Tab"){
-      const items=[...byId("workspace-sheet").querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href],summary")].filter(x=>x.getClientRects().length&&!x.closest("fieldset:disabled")),first=items[0],last=items.at(-1);
-      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+      const items=dialogTabStops(byId("workspace-sheet")),first=items[0],last=items.at(-1),active=document.activeElement;
+      if(!first){e.preventDefault();byId("workspace-heading").focus();}
+      else if(e.shiftKey&&(active===first||!items.includes(active))){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&(active===last||!items.includes(active))){e.preventDefault();first.focus();}
     }
   });
   // Read-only history: business summaries only, never raw event payloads.
   let activityDay=null,activityCategory="all",activityRows=[],activityCursor=null,activityMore=false,activityEpoch=0;
-  let calendarFocusDay=null,calendarKeyBusy=false,dayNavigationBusy=false;
+  let calendarFocusDay=null,calendarKeyBusy=false,dayNavigationBusy=false,calendarRouteBusy=false;
   const fullDayLabel=day=>new Intl.DateTimeFormat("ru-RU",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
   function shiftedDay(day,step){const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+step);return d.toISOString().slice(0,10);}
   function activityPayload(before){const value={view:"activity",category:activityCategory};if(activityDay)value.day=activityDay;if(before)value.before_id=before;return value;}
@@ -2657,6 +3971,93 @@
       if(error.status===403){await closeWorkspace(true);await reload();}
     }finally{if(sequence===activityEpoch){workspaceBusy=false;workspaceFieldsBusy();}}
   }
+  function validCalendarDay(day){
+    if(typeof day!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<"2000-01-01"||day>"2100-12-31")return false;
+    const date=new Date(day+"T12:00:00Z");return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day;
+  }
+  function paintCalendarNavigation(){
+    const blocked=calendarRouteBusy||loading||commandBusy||Boolean(pendingRequest)||sessionLocked||!state;
+    for(const id of ["month-jump","month-today","mode-table","calendar-jump-date","calendar-jump-open","calendar-recurring","calendar-open-selected"]){const button=byId(id);if(button)button.disabled=blocked;}
+    byId("month-prev").disabled=blocked||currentMonth<="2000-01";
+    byId("month-next").disabled=blocked||currentMonth>="2100-12";
+    const previous=byId("day-prev"),next=byId("day-next");
+    if(previous)previous.disabled=blocked||selectedDay<="2000-01-01";
+    if(next)next.disabled=blocked||selectedDay>="2100-12-31";
+  }
+  async function changeCalendarMonth(month,day=month+"-01",options={}){
+    if(!validCalendarDay(day)||day.slice(0,7)!==month){notify("Выбери действительную дату с 2000 по 2100 год.");return false;}
+    if(calendarRouteBusy||loading||commandBusy||pendingRequest||sessionLocked||document.hidden||!state||!byId("modal").hidden){
+      if(pendingRequest)notify("Сначала проверь предыдущее сохранение.");return false;
+    }
+    const epoch=sessionLockEpoch;calendarRouteBusy=true;paintCalendarNavigation();
+    const current=()=>epoch===sessionLockEpoch&&!sessionLocked&&!document.hidden&&!commandBusy&&!pendingRequest;
+    try{
+      if(bulkDraft&&(month!==bulkDraft.month||options.leaveSelection||options.focus)&&!await leaveBulk())return false;
+      if(!current())return false;
+      if(!byId("day-sheet").hidden){await closeDay();if(!byId("day-sheet").hidden||!current())return false;}
+      if(!byId("workspace-sheet").hidden){await closeWorkspace();if(!byId("workspace-sheet").hidden||!current())return false;}
+      const changed=month!==state.month;
+      currentMonth=month;selectedDay=day;
+      if(changed||options.refresh){
+        if(!await reload()||state?.month!==month||currentMonth!==month||!current())return false;
+      }else{paintCalendar();paintTable();}
+      if(options.focus&&document.body.dataset.page==="calendar"){
+        if(!await setCalendarMode("calendar")||!current())return false;
+        calendarFocusDay=day;restoreCalendarTabStop(day);
+        byId("calendar-grid").querySelector(`[data-day="${day}"]`)?.scrollIntoView({block:"nearest",behavior:"instant"});
+      }
+      return true;
+    }finally{calendarRouteBusy=false;paintCalendarNavigation();}
+  }
+  function placeCalendarPeriod(page){
+    const calendar=byId("calendar-period-slot"),shared=byId("shared-period-slot");
+    const period=query(".period-control"),shortcuts=query(".period-shortcuts");
+    if(!calendar||!shared||!period||!shortcuts)return;
+    const inCalendar=page==="calendar",salary=byId("salary-period-slot");
+    const destination=inCalendar?calendar:page==="salary"&&salary?salary:shared;
+    // Move the existing controls: values, focus semantics and listeners stay intact.
+    if(period.parentElement!==destination)destination.append(period,shortcuts);
+    const report=query("#calendar-report-tools [data-chat=reports]")||query("#table-report-tools [data-chat=reports]")||shortcuts.querySelector("[data-chat=reports]");
+    const reportTarget=inCalendar?byId(calendarMode==="table"?"table-report-tools":"calendar-report-tools"):shortcuts;
+    if(report&&reportTarget&&report.parentElement!==reportTarget)reportTarget.append(report);
+    text("month-today",inCalendar?"Сегодня":"Текущий месяц");
+    byId("month-today").setAttribute("aria-label",inCalendar?"Перейти к сегодняшней дате":"Открыть текущий месяц");
+    shared.hidden=destination!==shared||page==="home"||page==="review";
+  }
+  function initCalendarTools(){
+    const panel=byId("calendar-panel"),toolbar=panel.querySelector(".batch-toolbar");
+    const recurring=append(toolbar,"button","small-switch","Повторение");recurring.id="calendar-recurring";recurring.type="button";
+    recurring.setAttribute("aria-label","Настроить повторяющийся график");
+    recurring.onclick=async()=>{
+      if(calendarRouteBusy||commandBusy||pendingRequest||sessionLocked||document.hidden||loading)return;
+      const epoch=sessionLockEpoch;
+      if(bulkDraft&&!await leaveBulk())return;
+      if(epoch!==sessionLockEpoch||sessionLocked||document.hidden)return;
+      await openWorkspace("plan");
+    };
+    const details=append(toolbar,"details","calendar-tools");details.id="calendar-tools";
+    const more=append(details,"summary","","Инструменты");more.setAttribute("aria-label","Инструменты: повторение графика, переход к дате, экспорт и отчёт");
+    const content=append(details,"div","calendar-tools-content");
+    const toolActions=append(content,"div","calendar-tool-shortcuts");toolActions.append(recurring);
+    const form=append(content,"form","calendar-jump-form");form.id="calendar-jump-form";
+    const label=append(form,"label","","Открыть дату"),input=append(label,"input");input.id="calendar-jump-date";input.type="date";input.min="2000-01-01";input.max="2100-12-31";input.required=true;
+    input.value=moscowDay();input.autocomplete="off";
+    const submit=append(form,"button","small-switch","Открыть день");submit.id="calendar-jump-open";submit.type="submit";
+    form.onsubmit=async event=>{
+      event.preventDefault();const day=input.value;
+      if(!input.reportValidity()||!validCalendarDay(day)){notify("Укажи действительную дату с 2000 по 2100 год.");return;}
+      if(await openCalendarDay(day))details.open=false;
+    };
+    const exportBox=append(content,"div","calendar-export-tools");exportBox.append(byId("calendar-export"));
+    append(exportBox,"p","plan-note","План выбранного месяца — для импорта в календарь телефона.");
+    const reports=append(content,"div","calendar-report-tools");reports.id="calendar-report-tools";
+    // Keep keyboard traversal in the same order as the compact visual toolbar.
+    toolbar.append(byId("bulk-hint"));
+    const configure=byId("bulk-configure");if(configure)toolbar.append(configure);
+    placeCalendarPeriod(document.body.dataset.page);
+    const weekday=query(".day-sheet-header .eyebrow");if(weekday)weekday.id="day-weekday";
+    const selected=byId("calendar-open-selected");if(selected)selected.onclick=()=>showDay(selected.dataset.day);
+  }
   function restoreCalendarTabStop(focusDay=null){
     const buttons=[...byId("calendar-grid").querySelectorAll("button:not(:disabled)")];
     const preferred=focusDay||calendarFocusDay||selectedDay;
@@ -2668,7 +4069,7 @@
     const button=event.target.closest("#calendar-grid button");if(!button||event.altKey||event.ctrlKey||event.metaKey)return;
     const key=event.key,day=button.dataset.day;
     if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End","PageUp","PageDown"].includes(key))return;
-    event.preventDefault();if(calendarKeyBusy||loading||commandBusy)return;
+    event.preventDefault();if(calendarKeyBusy||loading||commandBusy||pendingRequest||sessionLocked||document.hidden)return;
     let target=day;
     if(key.startsWith("Arrow"))target=shiftedDay(day,{ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[key]);
     else if(key==="Home"||key==="End"){const weekday=(new Date(day+"T12:00:00Z").getUTCDay()+6)%7;target=shiftedDay(day,key==="Home"?-weekday:6-weekday);}
@@ -2677,7 +4078,7 @@
     if(bulkDraft&&(target.slice(0,7)!==currentMonth||target<moscowDay()))return;
     calendarKeyBusy=true;
     try{
-      if(target.slice(0,7)!==currentMonth){currentMonth=target.slice(0,7);calendarFocusDay=target;const loaded=await reload();if(!loaded||state?.month!==target.slice(0,7))return;}
+      if(target.slice(0,7)!==currentMonth&&!await changeCalendarMonth(target.slice(0,7),target))return;
       const el=byId("calendar-grid").querySelector(`[data-day="${target}"]:not(:disabled)`);
       if(el){calendarFocusDay=target;restoreCalendarTabStop(target);el.scrollIntoView({block:"nearest",behavior:"instant"});}
     }finally{calendarKeyBusy=false;}
@@ -2696,20 +4097,22 @@
   byId("write-retry").onclick=retryWrite;
   byId("bulk-retry").onclick=retryWrite;
   byId("retry-connection").onclick=()=>reload();
-  byId("month-today").onclick=()=>{currentMonth=moscowDay().slice(0,7);selectedDay=moscowDay();reload();};
+  byId("month-today").onclick=()=>{const day=moscowDay();return changeCalendarMonth(day.slice(0,7),day,{refresh:true,focus:document.body.dataset.page==="calendar"});};
   byId("manual-refresh").onclick=async()=>{const pending=reload();paintSync();await pending;paintSync();};
   byId("table-reset").onclick=()=>{tableSearch="";tableFilter="relevant";tableSort="date-asc";byId("table-search").value="";byId("table-filter").value="relevant";byId("table-sort").value="date-asc";paintTable();};
   document.querySelectorAll("[data-chat]").forEach(button=>button.onclick=()=>openChatDestination(button.dataset.chat));
 
-  byId("month-jump").onchange=event=>{
+  byId("month-jump").onchange=async event=>{
     const input=event.currentTarget,value=input.value;
-    if(!/^\d{4}-\d{2}$/.test(value)||!input.checkValidity()){notify("Выбери месяц с 2000 по 2100 год.");return;}
-    currentMonth=value;selectedDay=value+"-01";reload();
+    if(!/^\d{4}-\d{2}$/.test(value)||!input.checkValidity()){input.value=currentMonth;notify("Выбери месяц с 2000 по 2100 год.");return;}
+    if(!await changeCalendarMonth(value))input.value=currentMonth;
   };
   byId("month-prev").onclick=()=>changeMonth(-1);
   byId("month-next").onclick=()=>changeMonth(1);
   byId("calendar-export").onclick=exportCalendar;
   byId("shift-action").onclick=()=>command(state?.active?"out":"in");
+  byId("home-today-plan")?.addEventListener("click",()=>openCalendarDay(state?.agenda?.today||moscowDay()));
+  byId("mn-date")?.addEventListener("click",()=>openCalendarDay(state?.agenda?.today||moscowDay()));
   byId("break-action").onclick=()=>{if(state?.break?.on_break)command("pause_end");};
   document.querySelectorAll("[data-money-toggle]").forEach(button=>button.onclick=()=>setAmountsVisible(!amountsVisible));
   const moneyPrivacySelect=byId("money-privacy-timeout");
@@ -2730,9 +4133,10 @@
     scheduleSessionLock();
     notify(value===0?"Экранная блокировка выключена. Суммы всё равно скрываются при сворачивании.":"Блокировка кабинета: "+value+" мин. бездействия; при сворачивании — сразу.");
   };
-  byId("session-unlock").onclick=unlockSession;
+  byId("session-unlock").onclick=()=>unlockSession();
   initSecuritySettings();
   initPhonePrivacySettings();
+  initCalendarTools();
   for(const eventName of ["pointerdown","keydown","touchstart","wheel"]){
     document.addEventListener(eventName,()=>{
       if(sessionLocked)return;
@@ -2753,27 +4157,38 @@
   };
   try{setReading(localStorage.getItem("workshift_reading")==="large");}catch(e){setReading(false);}
   try{setTheme(localStorage.getItem("workshift_theme")|| (tg?.colorScheme==="light"?"light":"dark"));}catch(e){setTheme("dark");}
+  initHomeAtmosphere();
+  initScheduleDrawer();
+  initMonthDashboard();
   window.addEventListener("offline",()=>{byId("offline-banner").hidden=false;setStatus(false,"Нет сети");paintSync();});
   window.addEventListener("online",()=>{byId("offline-banner").hidden=true;reload();});
   if(tg){
     tg.ready();tg.expand();
 
   }
+  // Guard unsaved work without storing monetary drafts on the device.
+  for(const eventName of ["input","change","click"]){
+    document.addEventListener(eventName,()=>queueMicrotask(syncClosingConfirmation));
+  }
+  window.addEventListener("beforeunload",event=>{
+    if(!hasUnsavedWork())return;
+    event.preventDefault();event.returnValue="";
+  });
   const previewTab=new URLSearchParams(window.location.search).get("tab");
   if(["calendar","salary","review"].includes(previewTab))navigate(previewTab);
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden){
       setAmountsVisible(false);
       stopPhoneMotion("Датчик приостановлен в фоне. После возврата он запустится автоматически.","Пауза");
-      if(sessionLockMinutes>0||securityEnabled)lockSession("background");
+      lockSession("background");
     }else{
       if(phonePrivacyPrefs.autoVisibility||phonePrivacyPrefs.shake)ensurePhoneMotion(false);
-      if(!sessionLocked){scheduleSessionLock();backgroundRefresh(15000);}
+      if(!sessionLocked){scheduleSessionLock();backgroundRefresh(15000);drawChart();if(annualData&&amountsVisible)drawAnnualChart();}
     }
   });
   window.addEventListener("pagehide",()=>{
     setAmountsVisible(false);stopPhoneMotion("Датчик временно приостановлен. Он запустится автоматически при возврате.","Пауза");
-    setPhoneOrientationListener(false);if(sessionLockMinutes>0||securityEnabled)lockSession("background");
+    setPhoneOrientationListener(false);lockSession("background");
   });
   window.addEventListener("pageshow",()=>{
     if(!document.hidden){
@@ -2782,6 +4197,19 @@
       if(phonePrivacyPrefs.autoVisibility||phonePrivacyPrefs.shake)ensurePhoneMotion(false);
     }
   });
+  // Telegram can deactivate its WebView before the browser visibility event.
+  try{
+    tg?.onEvent?.("deactivated",()=>{
+      setAmountsVisible(false);
+      stopPhoneMotion("Датчик приостановлен в фоне. После возврата он запустится автоматически.","Пауза");
+      lockSession("background");
+    });
+    tg?.onEvent?.("activated",()=>{
+      if(document.hidden)return;
+      if(phonePrivacyPrefs.autoVisibility||phonePrivacyPrefs.shake)ensurePhoneMotion(false);
+      if(!sessionLocked){scheduleSessionLock();backgroundRefresh(15000);drawChart();}
+    });
+  }catch(e){} // Older clients still use the document lifecycle above.
   setInterval(()=>backgroundRefresh(60000),60000);
   setInterval(tick,1000);
   document.body.dataset.sessionLocked="false";
