@@ -3265,12 +3265,12 @@
   function initScheduleVisual(){
     const track=byId("mn-schedule-track");
     if(!track)return;
-    byId("mn-schedule-today").onclick=()=>moveScheduleVisual(mnScheduleRows.findIndex(d=>d.day===mnScheduleToday),true);
+    byId("mn-schedule-today").onclick=()=>{moveScheduleVisual(mnScheduleRows.findIndex(d=>d.day===mnScheduleToday),true);byId("mn-schedule-scroll").scrollTop=0;};
     byId("mn-history-open").onclick=()=>{const day=mnScheduleRows[mnScheduleIndex];if(day?.history&&historyAllowed())openCalendarDay(day.day);};
     byId("mn-history-earlier").onclick=()=>extendScheduleHistory();
     byId("mn-history-retry").onclick=()=>{const day=mnScheduleRows[mnScheduleIndex];if(day?.history&&!day.loaded&&!mnHistoryLoading)void loadScheduleHistory(day.day,true);};
     new MutationObserver(()=>paintScheduleHistorySummary()).observe(document.body,{attributes:true,attributeFilter:["data-money-private"]});
-    byId("mn-schedule-mode-day").onclick=()=>{mnScheduleMode="day";syncScheduleVisual();moveScheduleVisual(mnScheduleIndex,false,false);};
+    byId("mn-schedule-mode-day").onclick=()=>{mnScheduleMode="day";syncScheduleVisual();moveScheduleVisual(mnScheduleIndex,false,false);byId("mn-schedule-scroll").scrollTop=0;};
     byId("mn-schedule-mode-week").onclick=()=>{mnScheduleMode="week";syncScheduleVisual();byId("mn-schedule-scroll").scrollTop=0;};
     byId("mn-schedule-prev").onclick=()=>moveScheduleVisual(mnScheduleIndex-1,true);
     byId("mn-schedule-next").onclick=()=>moveScheduleVisual(mnScheduleIndex+1,true);

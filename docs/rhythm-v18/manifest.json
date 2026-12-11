@@ -1,0 +1,101 @@
+{
+  "release": "rhythm-20261211-v18-unified",
+  "status": "local-acceptance-passed",
+  "base": "V17.1",
+  "productionBase": "V17.1",
+  "checks": 811,
+  "files": {
+    "app.js": "e5be4fc588f6aed1fe84db8b9aac66c3501deeb6d5f2a6a3948db88d317fda6a",
+    "app.css": "b9a7490483b05fd3a2893fd160cb3a6c3ed20a4b77d669fddba63b3b5abc1e5b",
+    "index.html": "c8b0a855dd589cc7a77f6bf0ea41e2cdefd777b6f5a81ee23a64680c05d2fbaf"
+  },
+  "reports": {
+    "sheet-qa/report.json": {
+      "status": "passed",
+      "checks": 39,
+      "sha256": "0274ca02c0b9a1197ce9c981af9739b4e595f4a49c42a9e1de2fe88d7fb9500a"
+    },
+    "qa/report.json": {
+      "status": "passed",
+      "checks": 24,
+      "sha256": "c0b7187ff8cf79b3040dc7a26061bc1a1d10599ca870613d6dbdbb0a7e2acfba"
+    },
+    "regression-v14/report.json": {
+      "status": "passed",
+      "checks": 38,
+      "sha256": "8d8ba2a871bda3d339ef58a339dae39781ae24269a356a0626025b3fd41dc4f3"
+    },
+    "security-release/report.json": {
+      "status": "passed",
+      "checks": 157,
+      "sha256": "63a202deb2792905ba0292e652a40fb7f1e09d78e86ed9714f894128ddc0f729"
+    },
+    "dashboard-qa/report.json": {
+      "status": "passed",
+      "checks": 28,
+      "sha256": "561d68bdaa499ecbce333a87d91197d61254174c17915e53c1a0ee23ae4eb3c2"
+    },
+    "host-bridge-report.json": {
+      "status": "passed",
+      "checks": 17,
+      "sha256": "2ed980231b800a86856a3ef40404d3d5611fcfe2e379053127814069a51f17d5"
+    },
+    "gesture-recovery-report.json": {
+      "status": "passed",
+      "checks": 12,
+      "sha256": "df3a358195f28e1735f8c52ce0a1e74545abb9686201e625f1c077143d4b5b36"
+    },
+    "acceptance/report.json": {
+      "status": "passed",
+      "checks": 36,
+      "sha256": "a3c0f2cc477a98243903035882ce9c4db7ac087a3e032cc58a1acaace1b48d6e"
+    },
+    "design-release/report.json": {
+      "status": "passed",
+      "checks": 264,
+      "sha256": "e3f305881d942ffd4cc729135b8138f8e07d4167f355e99218f3c491ef79d246"
+    },
+    "schedule-visual-qa/report.json": {
+      "status": "passed",
+      "checks": 46,
+      "sha256": "c605ed1d2da1d74293379f60902c5a6c61caa3d426909a9ed9dadeb467cdf451"
+    },
+    "polish-qa/report.json": {
+      "status": "passed",
+      "checks": 13,
+      "sha256": "a883d21d300157e22ba8de2e2eb3eba92f0c29d2ecd681dd8ef0eb6e3ac56747"
+    },
+    "history-qa/report.json": {
+      "status": "passed",
+      "checks": 20,
+      "sha256": "7eea3011ba53514389c1dc9611096da69a00d3637106db0695ed9007149b3fce"
+    },
+    "home-history-qa/report.json": {
+      "status": "passed",
+      "checks": 17,
+      "sha256": "15b076136a6d1e44d82288c25ac9bbc0fc966bd16725670b76ff36197b9249db"
+    },
+    "calendar-qa/report.json": {
+      "status": "passed",
+      "checks": 36,
+      "sha256": "863bb1f4bf0dfd5f3e9f35e8c6c1144a254c744458921b2118fd0ece0e2ff563"
+    },
+    "reference-data-qa/report.json": {
+      "status": "passed",
+      "checks": 21,
+      "sha256": "00bd485808d2e615d91ed1a163bdbad744798ccdaac546763409ca4ee946d100"
+    },
+    "window-qa/report.json": {
+      "status": "passed",
+      "checks": 43,
+      "sha256": "effa07dcbab166465cc36d40c592e0816549834e1d64c7e3b748bccfb3a88849"
+    }
+  },
+  "productionChanged": false,
+  "nativeTelegramVerified": false,
+  "productionV171PhysicallyAudited": true,
+  "serverLogicChanged": false,
+  "productionDataUsedForDemoTests": false,
+  "priorCssPreserved": true,
+  "changeScope": "Remaining windows and finance/settings pages unified; only two schedule vertical scroll handlers changed"
+}

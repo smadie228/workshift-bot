@@ -30,7 +30,7 @@ const palette=await page.evaluate(()=>{const s=getComputedStyle(document.body);r
 for(const fg of ['ink','muted','accent','positive','warning'])for(const bg of ['bg','surface','surface2']){const ratio=contrast(palette[fg],palette[bg]);checks.push({label:`${theme}/contrast/${fg}/${bg}`,ratio});if(ratio<4.5)warnings.push({label:`${theme}/contrast/${fg}/${bg}`,ratio});}
 }
 // The reading preference changes display only and persists across refresh.
-await page.click('.bottom-nav [data-nav="review"]');await page.$eval('#more-appearance',e=>e.open=true);await page.$eval('#text-size-switch',e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.click('#text-size-switch');assert.equal(await page.$eval('#text-size-switch',e=>e.getAttribute('aria-pressed')),'true');await inspect(width+'/large-preference');await page.reload({waitUntil:'networkidle0'});assert.equal(await page.$eval('html',e=>e.dataset.reading),'large');
+await page.$eval('.bottom-nav [data-nav="review"]',e=>e.click());await page.waitForFunction(()=>document.body.dataset.page==='review');await page.$eval('#more-appearance',e=>e.open=true);await page.$eval('#text-size-switch',e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.click('#text-size-switch');assert.equal(await page.$eval('#text-size-switch',e=>e.getAttribute('aria-pressed')),'true');await inspect(width+'/large-preference');await page.reload({waitUntil:'networkidle0'});assert.equal(await page.$eval('html',e=>e.dataset.reading),'large');
 for(const tab of ['home','calendar','salary','review']){await page.click(`.bottom-nav [data-nav="${tab}"]`);await inspect(`${width}/large/${tab}`);}
 await page.$eval('#more-appearance',e=>e.open=true);await page.$eval('#text-size-switch',e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.click('#text-size-switch');
 // Emulate 200% text, in addition to narrow reflow, without changing page data.
@@ -47,7 +47,7 @@ await page.click('#salary-more-actions summary');
 await inspect('390/salary-extra-actions');
 await page.screenshot({path:path.join(out,'390-salary-extra-actions.png'),fullPage:true});
 checks.push({label:'secondary-finance-actions-reachable',passed:true});
-await page.click('.bottom-nav [data-nav="review"]');
+await page.$eval('.bottom-nav [data-nav="review"]',e=>e.click());await page.waitForFunction(()=>document.body.dataset.page==='review');
 const automaticPrivacy=await page.evaluate(()=>({
  master:Boolean(document.getElementById('phone-auto-visibility')),
  oldManualButton:Boolean(document.getElementById('phone-motion-enable')),
@@ -100,12 +100,12 @@ assert.equal(await page.$eval('#extra-gestures',e=>e.open),false,'secondary gest
 assert.equal(await page.$eval('#time-settings',e=>e.open),false,'rare settings start collapsed');
 assert.equal(await page.$$eval('.primary-actions>button',buttons=>buttons.length),3);
 checks.push({label:'compact-review-default',passed:true});
-await page.click('#more-tools summary');await inspect('390/expanded-tools');
+await page.$eval('#more-tools summary',e=>{if(!e.getClientRects().length)throw Error('Hidden disclosure '+e.parentElement.id);e.scrollIntoView({block:'center',behavior:'instant'});e.click()});await inspect('390/expanded-tools');
 await page.screenshot({path:path.join(out,'390-expanded-tools.png'),fullPage:true});
 assert.equal(await page.$$eval('#more-tools .secondary-tools button',buttons=>buttons.length),4);
 checks.push({label:'tools-remain-reachable',passed:true});
-await page.click('#time-settings summary');await inspect('390/expanded-time-settings');
-await page.click('#extra-gestures summary');await inspect('390/expanded-phone-gestures');
+if(!await page.$eval('#more-appearance',e=>e.open))await page.$eval('#more-appearance>summary',e=>{if(!e.getClientRects().length)throw Error('Hidden disclosure '+e.parentElement.id);e.scrollIntoView({block:'center',behavior:'instant'});e.click()});assert.equal(await page.$eval('#more-appearance',e=>e.open),true);await page.$eval('#time-settings summary',e=>{if(!e.getClientRects().length)throw Error('Hidden disclosure '+e.parentElement.id);e.scrollIntoView({block:'center',behavior:'instant'});e.click()});assert.equal(await page.$eval('#time-settings',e=>e.open),true);await inspect('390/expanded-time-settings');
+if(!await page.$eval('#more-gestures',e=>e.open))await page.$eval('#more-gestures>summary',e=>{if(!e.getClientRects().length)throw Error('Hidden disclosure '+e.parentElement.id);e.scrollIntoView({block:'center',behavior:'instant'});e.click()});assert.equal(await page.$eval('#more-gestures',e=>e.open),true);await page.$eval('#extra-gestures summary',e=>{if(!e.getClientRects().length)throw Error('Hidden disclosure '+e.parentElement.id);e.scrollIntoView({block:'center',behavior:'instant'});e.click()});assert.equal(await page.$eval('#extra-gestures',e=>e.open),true);await inspect('390/expanded-phone-gestures');
 await page.screenshot({path:path.join(out,'390-expanded-phone-gestures.png'),fullPage:true});
 assert.equal(await page.$eval('#phone-shake-hide',e=>e.type),'checkbox');
 checks.push({label:'advanced-gestures-remain-reachable',passed:true});
