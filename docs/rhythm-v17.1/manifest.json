@@ -1,0 +1,98 @@
+{
+  "release": "rhythm-20261211-v17.1-calendar-reference",
+  "status": "local-acceptance-passed",
+  "base": "V17",
+  "productionBase": "V16.4",
+  "checks": 768,
+  "files": {
+    "app.js": "d907f2e1d90f4d9a18cfbe62b9e4803c3272e8008f9097210fdd0b980eee2dc6",
+    "app.css": "d25ff7ba48f17ee0e0250d2f014dde33dec6f823473afadb11438452e9e3d94a",
+    "index.html": "4d9978da5cb9b9192766d5235daa01b4c18530e1d8ebc57f1e412bffb3951fa4"
+  },
+  "reports": {
+    "sheet-qa/report.json": {
+      "status": "passed",
+      "checks": 39,
+      "sha256": "4cb1b8ceb9717d23f126cf6bec7412af91bda8d53855cafe722c798bd970c3ff"
+    },
+    "qa/report.json": {
+      "status": "passed",
+      "checks": 24,
+      "sha256": "c0b7187ff8cf79b3040dc7a26061bc1a1d10599ca870613d6dbdbb0a7e2acfba"
+    },
+    "regression-v14/report.json": {
+      "status": "passed",
+      "checks": 38,
+      "sha256": "586a0d916b08511e33d8291c012e2b807d32d0939163388b1d00bec9e3021e2d"
+    },
+    "security-release/report.json": {
+      "status": "passed",
+      "checks": 157,
+      "sha256": "11d0651d1dcd9858962a229d2e1d978cfd5f7bd89cf8b5e3fa8fd77d6d343573"
+    },
+    "dashboard-qa/report.json": {
+      "status": "passed",
+      "checks": 28,
+      "sha256": "561d68bdaa499ecbce333a87d91197d61254174c17915e53c1a0ee23ae4eb3c2"
+    },
+    "host-bridge-report.json": {
+      "status": "passed",
+      "checks": 17,
+      "sha256": "2ed980231b800a86856a3ef40404d3d5611fcfe2e379053127814069a51f17d5"
+    },
+    "gesture-recovery-report.json": {
+      "status": "passed",
+      "checks": 12,
+      "sha256": "df3a358195f28e1735f8c52ce0a1e74545abb9686201e625f1c077143d4b5b36"
+    },
+    "acceptance/report.json": {
+      "status": "passed",
+      "checks": 36,
+      "sha256": "a3c0f2cc477a98243903035882ce9c4db7ac087a3e032cc58a1acaace1b48d6e"
+    },
+    "design-release/report.json": {
+      "status": "passed",
+      "checks": 264,
+      "sha256": "e3f305881d942ffd4cc729135b8138f8e07d4167f355e99218f3c491ef79d246"
+    },
+    "schedule-visual-qa/report.json": {
+      "status": "passed",
+      "checks": 46,
+      "sha256": "c605ed1d2da1d74293379f60902c5a6c61caa3d426909a9ed9dadeb467cdf451"
+    },
+    "polish-qa/report.json": {
+      "status": "passed",
+      "checks": 13,
+      "sha256": "a2015a7e9f7eedbaafb3b89ec93408cbe523b901f3d75cda823d129dc41731c4"
+    },
+    "history-qa/report.json": {
+      "status": "passed",
+      "checks": 20,
+      "sha256": "7eea3011ba53514389c1dc9611096da69a00d3637106db0695ed9007149b3fce"
+    },
+    "home-history-qa/report.json": {
+      "status": "passed",
+      "checks": 17,
+      "sha256": "15b076136a6d1e44d82288c25ac9bbc0fc966bd16725670b76ff36197b9249db"
+    },
+    "calendar-qa/report.json": {
+      "status": "passed",
+      "checks": 36,
+      "sha256": "863bb1f4bf0dfd5f3e9f35e8c6c1144a254c744458921b2118fd0ece0e2ff563"
+    },
+    "reference-data-qa/report.json": {
+      "status": "passed",
+      "checks": 21,
+      "sha256": "00bd485808d2e615d91ed1a163bdbad744798ccdaac546763409ca4ee946d100"
+    }
+  },
+  "productionChanged": false,
+  "nativeTelegramVerified": false,
+  "serverLogicChanged": false,
+  "productionDataUsed": false,
+  "unchangedOutsideCalendar": true,
+  "priorCssPreserved": true,
+  "reference": "Owner selected image(20261211-113252).webp",
+  "layout": "desktop split, phone stacked",
+  "analytics": "existing closed shift facts and planned rest days; no invented breaks or data; analytics shortcut scrolls to summaries"
+}

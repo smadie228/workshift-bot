@@ -994,6 +994,114 @@
     };
     parent.innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+(paths[kind]||paths.empty)+'</svg>';
   }
+
+  function calendarRecordType(record){
+    if(!record||!record.end||!validClock(record.start||"")||!validClock(record.end||""))return "unknown";
+    return record.next_day||record.end<record.start?"night":"day";
+  }
+  function calendarDayType(row){
+    if(row.actual_off)return "rest";
+    if(row.records.length){
+      const closed=row.records.filter(x=>x.end);
+      if(!closed.length)return "unknown";
+      const kinds=new Set(closed.map(calendarRecordType));
+      return kinds.size===1?[...kinds][0]:"unknown";
+    }
+    if(row.plan?.status==="off")return "rest";
+    if(row.plan?.status==="shift"&&validClock(row.plan.start||"")&&validClock(row.plan.end||""))return row.plan.end<row.plan.start?"night":"day";
+    return "unknown";
+  }
+  function calendarPlanDuration(plan){
+    if(plan?.status!=="shift"||!validClock(plan.start||"")||!validClock(plan.end||""))return null;
+    const minutes=s=>Number(s.slice(0,2))*60+Number(s.slice(3,5));
+    const total=(minutes(plan.end)-minutes(plan.start)+1440)%1440;
+    return total?total/60:null;
+  }
+  function paintCalendarReferenceStats(rows){
+    const graph=byId("mn-calendar-load"),copy=byId("mn-calendar-summary-copy"),donut=byId("mn-calendar-donut");
+    if(!graph||!copy||!donut)return;
+    const records=rows.flatMap(row=>row.records.filter(x=>x.end));
+    const counts={night:0,day:0,unknown:0};
+    records.forEach(record=>counts[calendarRecordType(record)]++);
+    const total=records.length,off=rows.filter(row=>row.plan?.status==="off").length;
+    text("mn-calendar-closed",String(total));
+    const n=total?counts.night/total*100:0,d=total?(counts.night+counts.day)/total*100:0;
+    donut.style.setProperty("--cv-ring-night",n.toFixed(3)+"%");
+    donut.style.setProperty("--cv-ring-day",d.toFixed(3)+"%");
+    donut.dataset.empty=String(total===0);
+    donut.setAttribute("aria-label",total+" закрытых смен: "+counts.night+" ночных, "+counts.day+" дневных"+(counts.unknown?", "+counts.unknown+" без определённого типа":""));
+    copy.replaceChildren();
+    function metric(label,value,kind){
+      const item=append(copy,"div","mn-calendar-summary-line");item.dataset.kind=kind;
+      const symbol=append(item,"span","mn-calendar-summary-icon");symbol.setAttribute("aria-hidden","true");calendarVisualGlyph(symbol,kind);
+      append(item,"span","mn-calendar-summary-label",label);append(item,"strong","",String(value));
+    }
+    metric("Ночные",counts.night,"night");metric("Дневные",counts.day,"day");
+    if(counts.unknown)metric("Другие",counts.unknown,"fact");
+    metric("Выходных по плану",off,"rest");
+    const hours=readPaidHours(state.summary.hours);
+    metric("Отработано",hours===null?"—":formatHours(hours),"active");
+    graph.replaceChildren();
+    const known=rows.filter(row=>!row.open&&row.hours!==null&&row.records.some(x=>x.end));
+    const max=Math.max(1,...known.map(row=>row.hours));
+    graph.style.setProperty("--cv-load-days",String(rows.length||31));
+    graph.setAttribute("role","img");const descriptions=[];
+    for(const row of rows){
+      const value=!row.open&&row.records.some(x=>x.end)?readPaidHours(row.hours):null;
+      const button=append(graph,"span","mn-calendar-bar");button.dataset.day=row.day;button.setAttribute("aria-hidden","true");
+      const label=fullDayLabel(row.day)+": "+(value===null?"нет закрытой смены с рассчитанным временем":formatHours(value));
+      button.title=label;if(value!==null)descriptions.push(label);
+      const bar=append(button,"span","mn-calendar-bar-fill");
+      bar.style.setProperty("--cv-bar",value===null?"0%":Math.min(100,value/max*100).toFixed(2)+"%");
+      if(value===null)button.dataset.empty="true";
+      else if(value===0)button.dataset.zero="true";
+      if(row.day===selectedDay)button.setAttribute("aria-current","true");
+      const day=Number(row.day.slice(8));
+      if(day===1||(day%5===0&&rows.length-day>=3)||day===rows.length)append(button,"small","mn-calendar-bar-day",String(day));
+    }
+    graph.setAttribute("aria-label","Оплачиваемые часы за "+currentMonth+". "+(descriptions.length?descriptions.join("; "):"Нет рассчитанных закрытых смен"));
+    text("mn-calendar-load-key",known.length?"Макс. "+formatHours(max)+" · по закрытым сменам":"Нет рассчитанных закрытых смен");
+  }
+  function paintCalendarReferenceDay(row){
+    const facts=byId("mn-calendar-selected-facts"),type=byId("mn-calendar-selected-type"),icon=byId("mn-calendar-selected-icon"),button=byId("calendar-open-selected");
+    if(!facts||!type||!icon||!button)return;
+    const kind=calendarVisualKind(row),shiftType=calendarDayType(row),closed=row.records.filter(x=>x.end);
+    button.dataset.shiftType=shiftType;
+    const name=kind==="review"?"Нужно проверить":kind==="active"?"Смена идёт":kind==="rest"?"Выходной":kind==="empty"?"План не задан":shiftType==="night"?"Ночная смена":shiftType==="day"?"Дневная смена":kind==="fact"?"Смена завершена":"Рабочая смена";
+    text("mn-calendar-selected-type",name);
+    calendarVisualGlyph(icon,kind==="review"||kind==="active"||kind==="rest"||kind==="empty"?kind:shiftType==="unknown"?kind:shiftType);
+    const single=closed.length===1&&!row.open?closed[0]:null;
+    const interval=record=>record.start+" – "+record.end+(record.next_day||record.end<record.start?" · +1 день":"");
+    if(row.open){
+      const record=row.records.find(x=>!x.end);
+      if(record?.start)text("calendar-selected-status",record.start+" · смена идёт");
+    }else if(single&&validClock(single.start||"")&&validClock(single.end||"")){
+      text("calendar-selected-status",interval(single)+" · факт");
+    }else if(closed.length>1){
+      text("calendar-selected-status",closed.length+" "+plural(closed.length,["закрытая смена","закрытые смены","закрытых смен"]));
+    }else if(row.plan?.status==="shift"&&validClock(row.plan.start||"")&&validClock(row.plan.end||"")){
+      text("calendar-selected-status",interval(row.plan)+(kind==="review"?" · нет отметки":" · по плану"));
+    }
+    facts.replaceChildren();
+    const line=(label,value)=>{const a=append(facts,"span","mn-calendar-fact-line");append(a,"span","",label);append(a,"strong","",value);};
+    if(closed.length){
+      const paid=readPaidHours(row.hours);
+      line("Оплачиваемое время",paid===null?"—":formatHours(paid));
+      const breaks=closed.map(x=>readPaidHours(x.break_minutes));
+      line("Перерыв",breaks.every(x=>x!==null)?breaks.reduce((a,b)=>a+b,0)+" мин":"—");
+    }else if(kind!=="active"&&row.plan?.status==="shift"){
+      const duration=calendarPlanDuration(row.plan);
+      line("По графику",duration===null?"—":formatHours(duration));
+      line("Перерыв","Не указан");
+    }else{
+      line("Статус",row.actual_off?"Подтверждён":kind==="rest"?"По графику":kind==="active"?"Не закрыта":"Нет записи");
+    }
+    const next=dayRows().find(x=>x.day===shiftedDay(row.day,1));
+    if(next){
+      const nk=calendarVisualKind(next);
+      line("Следующий день",nk==="rest"?(next.actual_off?"Выходной · факт":"Выходной по плану"):next.open?"Смена идёт":next.records.length?"Есть факт":next.plan?.status==="shift"?"Рабочий по плану":"План не задан");
+    }
+  }
   function paintCalendarSelection(){
     const button=byId("calendar-open-selected");if(!button)return;
     const rows=dayRows(),row=rows.find(item=>item.day===selectedDay)||rows.find(item=>item.day===moscowDay())||rows[0];
@@ -1005,7 +1113,7 @@
     text("calendar-selected-date",new Intl.DateTimeFormat("ru-RU",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long"}).format(new Date(row.day+"T12:00:00Z")));
     const status=row.open?"Смена идёт":row.actual_off?"Фактически выходной":row.records.length?readPaidHours(row.hours)===null?"Время ещё не рассчитано":formatHours(row.hours)+" отработано":row.plan?.status==="off"?"Выходной по плану":row.plan?.status==="shift"?(row.plan.start||"—")+"–"+(row.plan.end||"—")+(row.plan.end<row.plan.start?" · следующий день":""):"План не задан";
     const detail=row.status==="missing"?"Нет отметки · план "+(row.plan?.start||"—")+"–"+(row.plan?.end||"—"):status;
-    text("calendar-selected-status",detail);button.setAttribute("aria-label","Открыть "+fullDayLabel(row.day)+". "+detail);
+    text("calendar-selected-status",detail);paintCalendarReferenceDay(row);button.setAttribute("aria-label","Открыть "+fullDayLabel(row.day)+". "+detail);
   }
   function paintCalendar(){
     paintBulk();
@@ -1035,9 +1143,12 @@
       else if(row.records.length&&!row.open)dayValue.title="Оплачиваемое время ещё не рассчитано";
       else if(plan?.status==="shift"&&!row.open)dayValue.title="Начало смены по плану: "+(plan.start||"не указано");
       if(row.records.length&&plan)append(el,"small","day-plan-label",plan.status==="off"?"план: вых.":"план: раб.");
-      el.dataset.calendarKind=calendarVisualKind(row);
+      el.dataset.calendarKind=calendarVisualKind(row);el.dataset.shiftType=calendarDayType(row);
       const mark=append(el,"span","mn-calendar-day-mark");mark.setAttribute("aria-hidden","true");
-      if(el.dataset.calendarKind!=="empty")calendarVisualGlyph(mark,el.dataset.calendarKind);
+      const kind=el.dataset.calendarKind,type=el.dataset.shiftType;
+      if(kind!=="empty")calendarVisualGlyph(mark,kind==="fact"&&type!=="unknown"?type:kind);
+      if((kind==="fact"&&type!=="unknown")||(kind==="review"&&row.records.some(x=>x.end))){const tick=append(el,"span","mn-calendar-fact-tick","✓");tick.setAttribute("aria-hidden","true");}
+      else if((kind==="night"||kind==="day")&&!row.records.length){const dot=append(el,"span","mn-calendar-plan-ring","");dot.setAttribute("aria-hidden","true");}
       el.setAttribute("aria-pressed",String(row.day===selectedDay));
       el.setAttribute("aria-label",day+" "+MONTHS[m-1]+" · "+row.status_label+(plan?" · план: "+(plan.status==="off"?"выходной":(plan.start||"рабочий")):" · план не задан"));
       el.dataset.day=row.day;
@@ -1052,7 +1163,7 @@
       }
       el.onclick=()=>bulkDraft?toggleBulkDay(row.day):showDay(row.day);
     }
-    restoreCalendarTabStop(focused);paintCalendarSelection();
+    restoreCalendarTabStop(focused);paintCalendarSelection();paintCalendarReferenceStats(calendarRows);
     paintCalendarNavigation();paintDay();
   }
   // Store renderers in memory; financial values are never copied into DOM attributes.
@@ -3738,6 +3849,13 @@
 
   byId("mode-table").onclick=()=>setCalendarMode("table");
   byId("mode-calendar").onclick=()=>setCalendarMode("calendar");
+  if(byId("mn-calendar-analytics"))byId("mn-calendar-analytics").onclick=async()=>{
+    if(!state||sessionLocked||loading||commandBusy||pendingRequest||document.hidden)return;
+    if(bulkDraft&&!await leaveBulk())return;
+    if(!await setCalendarMode("calendar"))return;
+    byId("mn-calendar-stats")?.scrollIntoView({block:"start",behavior:"instant"});
+    byId("mn-calendar-stats")?.focus({preventScroll:true});
+  };
   byId("table-filter").onchange=e=>{tableFilter=e.target.value;paintTable();};
   byId("table-sort").onchange=e=>{tableSort=e.target.value;paintTable();};
   byId("table-search").oninput=e=>{tableSearch=e.target.value;paintTable();};

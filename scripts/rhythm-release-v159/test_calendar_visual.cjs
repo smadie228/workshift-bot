@@ -33,7 +33,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await p.click('#month-today');await p.waitForFunction(()=>document.querySelector('#calendar-grid [aria-current=date]'));
  }
  await ready(390,844);
- check('Selected text contrast',await p.$eval('#calendar-grid button.selected',e=>getComputedStyle(e.querySelector('.day-value')).color==='rgb(9, 35, 50)'));
+ check('Selected text contrast',await p.$eval('#calendar-grid button.selected',e=>getComputedStyle(e.querySelector('.day-value')).color==='rgb(232, 247, 255)'));
  await p.click('#calendar-tools>summary');check('Tools disclosure',await p.$eval('#calendar-tools',e=>e.open&&!!e.querySelector('#calendar-jump-date')&&!!e.querySelector('#calendar-export')&&!!e.querySelector('#calendar-recurring')));
  await p.screenshot({path:path.join(out,'tools-390.png')});await p.click('#calendar-tools>summary');
  await p.click('#bulk-toggle');check('Bulk selection enabled',await p.$eval('#bulk-toggle',e=>e.getAttribute('aria-pressed')==='true'));
