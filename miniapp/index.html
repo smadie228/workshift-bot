@@ -4,13 +4,13 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light"><meta name="theme-color" content="#101923">
 <title>Ритм — смены и доход</title>
-<link rel="icon" href="./logo.svg?v=rhythm-20261211-v16.3" type="image/svg+xml"><link rel="stylesheet" href="./app.css?v=rhythm-20261211-v16.3">
+<link rel="icon" href="./logo.svg?v=rhythm-20261211-v16.4" type="image/svg+xml"><link rel="stylesheet" href="./app.css?v=rhythm-20261211-v16.4">
 <script src="./telegram-web-app.js"></script>
-<script defer src="./app.js?v=rhythm-20261211-v16.3"></script>
-<link rel="stylesheet" href="./rhythm-motion.css?v=rhythm-20261211-v16.3">
-<script defer src="./rhythm-motion.js?v=rhythm-20261211-v16.3"></script>
+<script defer src="./app.js?v=rhythm-20261211-v16.4"></script>
+<link rel="stylesheet" href="./rhythm-motion.css?v=rhythm-20261211-v16.4">
+<script defer src="./rhythm-motion.js?v=rhythm-20261211-v16.4"></script>
 </head>
-<body data-reference="v152" data-detail-build="v153" data-final-build="v154" data-schedule-swipe="v155" data-schedule-sheet="v156" data-rhythm-release="v159" data-schedule-visual="v16" data-schedule-polish="v161" data-schedule-reference="v162" data-schedule-history="v163" data-mononoke-build="v15.1" data-mononoke="v15" data-experience="v14" data-ui-version="atmosphere-20261127-v8" data-visual-revision="v9" data-ux-revision="v10" data-visual-refinement="v11" data-scene-pack="v12" data-polish="v13" data-theme="dark" data-page="home" data-money-private="true" data-home-scene="night" data-home-scene-preference="auto" data-home-motion="off">
+<body data-reference="v152" data-detail-build="v153" data-final-build="v154" data-schedule-swipe="v155" data-schedule-sheet="v156" data-rhythm-release="v159" data-schedule-visual="v16" data-schedule-polish="v161" data-schedule-reference="v162" data-schedule-history="v163" data-home-history="v164" data-mononoke-build="v15.1" data-mononoke="v15" data-experience="v14" data-ui-version="atmosphere-20261127-v8" data-visual-revision="v9" data-ux-revision="v10" data-visual-refinement="v11" data-scene-pack="v12" data-polish="v13" data-theme="dark" data-page="home" data-money-private="true" data-home-scene="night" data-home-scene-preference="auto" data-home-motion="off">
 <a class="skip-link" href="#page-home">Перейти к содержимому</a>
 <main class="shell">
   <section id="mn-agenda-extra" class="mn-schedule-dock" aria-label="Расписание" hidden>
@@ -92,13 +92,13 @@
     <section class="home-summary" aria-label="Итоги выбранного месяца">
       <div class="section-heading"><h3><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 15.4A9.3 9.3 0 0 1 8.6 3.8 9.4 9.4 0 1 0 20 15.4Z"/></svg><span>За месяц</span></h3><button class="text-button" data-nav="calendar" id="month-title-home">Выбрать</button></div>
       <div class="metrics mn-month-grid">
-        <button class="metric tappable mn-month-hours" data-nav="calendar" data-mode="table"><span>Отработано</span><strong id="home-hours">—</strong><small id="home-shifts">— смен</small><span class="metric-link">Открыть список ↗</span></button>
+        <button class="metric tappable mn-month-hours" data-nav="calendar" data-mode="table" hidden inert><span>Отработано</span><strong id="home-hours">—</strong><small id="home-shifts">— смен</small><span class="metric-link">Открыть список ↗</span></button>
         <button class="metric tappable mn-month-money" data-nav="salary"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v4c0 4 12 4 12 0V7M3 11v4c0 4 12 4 12 0v-4M15 5c7-1 8 4 3 6m-3 3c3 0 6-1 6-3V7m-6 10c3 0 6-1 6-3v-3"/></svg><span class="mn-metric-copy"><span>За рабочие часы</span><strong id="home-money">—</strong><small>Без будущего плана</small></span><span class="metric-link">Посмотреть расчёт ↗</span></button>
         <button class="metric tappable mn-month-average" data-nav="calendar" data-mode="table"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 10 5-5 5 4 8-7m-5 0h5v5M3 14h4v7H3zm7-2h4v9h-4zm7-2h4v11h-4z"/></svg><span class="mn-metric-copy"><span>Средняя смена</span><strong id="home-average-hours">—</strong><small id="home-average-trend">По закрытым сменам</small></span></button>
       </div>
     </section>
     <article class="small-card tappable" id="alerts-preview" data-nav="review" tabindex="0" role="button"><span class="side-icon" aria-hidden="true">✓</span><div class="grow"><strong id="alerts-title">Проверка записей</strong><p id="alerts-summary">Загрузка…</p></div><span class="arrow">›</span></article>
-    <details class="recent-section home-history" id="home-history"><summary><span class="mn-history-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 1 2.7 6.4M3 6v6h6m3-5v5l4 2"/></svg><span>Последние смены</span></span><span class="disclosure-symbol" aria-hidden="true">›</span></summary><div id="recent-shifts" class="stack recent-card"></div><button class="text-button" data-nav="calendar" data-mode="table">Все смены →</button></details>
+    <details class="recent-section home-history" id="home-history"><summary><span class="mn-history-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 1 2.7 6.4M3 6v6h6m3-5v5l4 2"/></svg><span class="mn-recent-heading"><span>Последние смены</span><small id="mn-recent-caption"></small></span></span><span class="disclosure-symbol" aria-hidden="true">›</span></summary><div id="recent-shifts" class="stack recent-card"></div><button class="text-button" data-nav="calendar" data-mode="table">Все смены →</button></details>
   </section>
   <section class="page" id="page-calendar" data-calendar-design="calm" tabindex="-1" aria-label="Календарь">
     <div class="page-heading"><div><p class="eyebrow">Работа и отдых</p><div class="mn-page-title"><h2>Календарь</h2><span class="mn-page-spark" aria-hidden="true">✧</span></div></div><div class="segmented" role="group" aria-label="Вид календаря"><button id="mode-calendar" aria-pressed="true">Месяц</button><button id="mode-table" aria-pressed="false">Список</button></div></div>

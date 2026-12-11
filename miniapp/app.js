@@ -847,7 +847,7 @@
     pause.textContent="Завершить ранее начатый перерыв";
     const sum=state.summary;
     text("home-hours",formatHours(sum.hours));
-    byId("home-hours").setAttribute("aria-label",formatHours(sum.hours));
+    byId("home-hours")?.setAttribute("aria-label",formatHours(sum.hours));
     text("home-shifts",sum.shifts+" "+plural(sum.shifts,["закрытая смена","закрытые смены","закрытых смен"]));
     text("home-money",money(sum.earned));
     paintDashboardAverage();
@@ -860,14 +860,25 @@
     query("#alerts-preview .side-icon").textContent=state.issues.length?"!":"✓";
     const list=byId("recent-shifts");list.replaceChildren();
     const items=[...state.shifts].sort((a,b)=>b.day.localeCompare(a.day)).slice(0,2);
-    if(!items.length)append(list,"div","empty-card","В этом месяце пока нет закрытых смен.");
+    const closedCount=Number(sum.shifts);
+    text("mn-recent-caption",Number.isSafeInteger(closedCount)&&closedCount>0?closedCount+" "+plural(closedCount,["закрытая смена","закрытые смены","закрытых смен"]):items.length?"Есть открытая смена":"История за выбранный месяц");
+    if(!items.length)append(list,"div","empty-card","В этом месяце пока нет записей о сменах.");
     items.forEach(s=>{
-      const line=append(list,"button","shift-row");line.onclick=()=>showDay(s.day);line.setAttribute("aria-label","Открыть смену "+s.day);
-      const left=append(line,"div");
-      append(left,"strong","",s.day.slice(8)+"."+s.day.slice(5,7));
-      append(left,"small","",(s.start||"—")+"–"+(s.end||"в работе")+
-             (s.next_day?" · +1 день":""));
-      append(line,"div","money",s.end?money(s.earnings):"В работе");
+      const line=append(list,"button","shift-row mn-recent-row");line.type="button";line.onclick=()=>showDay(s.day);line.setAttribute("aria-label","Открыть смену "+s.day);
+      line.dataset.kind=s.end?(s.next_day?"night":"day"):"active";
+      const date=append(line,"span","mn-recent-date");
+      append(date,"small","",new Intl.DateTimeFormat("ru-RU",{weekday:"short",timeZone:"UTC"}).format(new Date(s.day+"T12:00:00Z")));
+      append(date,"strong","",s.day.slice(8));
+      append(date,"small","",s.day.slice(5,7));
+      const left=append(line,"div","mn-recent-copy");
+      const heading=append(left,"span","mn-recent-row-title");
+      append(heading,"strong","",s.end?(s.next_day?"Ночная смена":"Смена завершена"):"Смена идёт");
+      append(left,"small","",(s.start||"—")+"–"+(s.end||"в работе")+(s.next_day?" · +1 день":""));
+      const hrs=readPaidHours(s.hours);
+      if(s.end&&hrs!==null)append(left,"small","mn-recent-hours",formatHours(hrs)+" · оплачиваемые часы");
+      const right=append(line,"span","mn-recent-right");
+      append(right,"span","money",s.end?money(s.earnings):"В работе");
+      append(right,"span","mn-recent-chevron","›").setAttribute("aria-hidden","true");
     });
     paintLongShiftWarning();
   }
