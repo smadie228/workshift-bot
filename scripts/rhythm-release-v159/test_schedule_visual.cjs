@@ -14,17 +14,17 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  await p.setRequestInterception(true);
  p.on('request',req=>{if(req.url().includes('/mini/api/')||(req.url().startsWith('http')&&!req.url().startsWith(url))){unexpected.push(req.url());req.abort();}else req.continue()});
  await p.evaluateOnNewDocument(()=>{if(location.protocol==='http:')try{localStorage.setItem('workshift_home_scene_v1','night');localStorage.setItem('workshift_theme','dark');localStorage.setItem('workshift_home_motion_v1','off');localStorage.setItem('workshift_session_lock_minutes_v1','0')}catch(e){}});
- const ready=async()=>{await p.goto(url,{waitUntil:'networkidle0'});await p.waitForFunction(()=>document.querySelectorAll('.mn-schedule-card').length===7);await p.click('#mn-schedule-toggle');await p.waitForFunction(()=>document.getElementById('mn-schedule-content').dataset.open==='true');await wait(400)};
+ const ready=async()=>{await p.goto(url,{waitUntil:'networkidle0'});await p.waitForFunction(()=>document.querySelectorAll('.mn-schedule-card[data-history=false]').length===7&&document.querySelectorAll('.mn-schedule-card[data-history=true]').length===7);await p.click('#mn-schedule-toggle');await p.waitForFunction(()=>document.getElementById('mn-schedule-content').dataset.open==='true');await wait(400)};
  const snap=()=>p.evaluate(()=>{
   const t=document.querySelector('#mn-schedule-track'),c=t.querySelector('[data-selected=true]'),p=document.getElementById('mn-schedule-content'),s=document.getElementById('mn-schedule-scroll'),list=document.getElementById('agenda-days');
   const tr=t.getBoundingClientRect(),cr=c?.getBoundingClientRect();
-  return {w:innerWidth,docWidth:document.documentElement.scrollWidth,open:p.dataset.open,mode:p.dataset.scheduleMode,count:t.children.length,selected:[...t.children].indexOf(c),kind:c?.dataset.kind,date:c?.dataset.day,time:c?.querySelector('.mn-schedule-card-time')?.textContent,note:c?.querySelector('.mn-schedule-card-note')?.textContent,rows:list.children.length,shown:[...list.children].filter(x=>!x.hidden).length,centerError:cr?Math.abs(cr.left+cr.width/2-tr.left-tr.width/2):null,left:t.scrollLeft,trackW:t.clientWidth,trackScroll:t.scrollWidth,scrollH:s.scrollHeight,scrollY:s.scrollTop,clientH:s.clientHeight,mainInert:document.querySelector('main').inert,theme:document.body.dataset.theme,scene:document.body.dataset.homeScene};
+  return {w:innerWidth,docWidth:document.documentElement.scrollWidth,open:p.dataset.open,mode:p.dataset.scheduleMode,count:t.querySelectorAll('[data-history=false]').length,past:t.querySelectorAll('[data-history=true]').length,selected:[...t.querySelectorAll('[data-history=false]')].indexOf(c),kind:c?.dataset.kind,date:c?.dataset.day,time:c?.querySelector('.mn-schedule-card-time')?.textContent,note:c?.querySelector('.mn-schedule-card-note')?.textContent,rows:list.children.length,shown:[...list.children].filter(x=>!x.hidden).length,centerError:cr?Math.abs(cr.left+cr.width/2-tr.left-tr.width/2):null,left:t.scrollLeft,trackW:t.clientWidth,trackScroll:t.scrollWidth,scrollH:s.scrollHeight,scrollY:s.scrollTop,clientH:s.clientHeight,mainInert:document.querySelector('main').inert,theme:document.body.dataset.theme,scene:document.body.dataset.homeScene};
  });
  const pick=async n=>{await p.click('#mn-schedule-dots button:nth-child('+(n+1)+')');await wait(300);return snap()};
  for(const w of [320,390,430]){
   await p.setViewport({width:w,height:844,deviceScaleFactor:1,isMobile:true,hasTouch:true});await ready();
   let s=await snap();
-  check('Seven real day slots / '+w,s.count===7&&s.rows===7&&s.shown===6&&s.selected===0,s);
+  check('Seven real day slots / '+w,s.count===7&&s.past===7&&s.rows===7&&s.shown===6&&s.selected===0,s);
   check('First card centered without global overflow / '+w,s.centerError<2&&s.docWidth<=w+1&&s.trackScroll>s.trackW,s);
   check('Correct night timing / '+w,s.kind==='night'&&s.time==='21:00 — 08:00'&&s.note==='+1 день',s);
   check('Independent modal / '+w,s.open==='true'&&s.mainInert);

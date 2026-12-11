@@ -4,13 +4,13 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light"><meta name="theme-color" content="#101923">
 <title>Ритм — смены и доход</title>
-<link rel="icon" href="./logo.svg?v=rhythm-20261211-v16.2" type="image/svg+xml"><link rel="stylesheet" href="./app.css?v=rhythm-20261211-v16.2">
+<link rel="icon" href="./logo.svg?v=rhythm-20261211-v16.3" type="image/svg+xml"><link rel="stylesheet" href="./app.css?v=rhythm-20261211-v16.3">
 <script src="./telegram-web-app.js"></script>
-<script defer src="./app.js?v=rhythm-20261211-v16.2"></script>
-<link rel="stylesheet" href="./rhythm-motion.css?v=rhythm-20261211-v16.2">
-<script defer src="./rhythm-motion.js?v=rhythm-20261211-v16.2"></script>
+<script defer src="./app.js?v=rhythm-20261211-v16.3"></script>
+<link rel="stylesheet" href="./rhythm-motion.css?v=rhythm-20261211-v16.3">
+<script defer src="./rhythm-motion.js?v=rhythm-20261211-v16.3"></script>
 </head>
-<body data-reference="v152" data-detail-build="v153" data-final-build="v154" data-schedule-swipe="v155" data-schedule-sheet="v156" data-rhythm-release="v159" data-schedule-visual="v16" data-schedule-polish="v161" data-schedule-reference="v162" data-mononoke-build="v15.1" data-mononoke="v15" data-experience="v14" data-ui-version="atmosphere-20261127-v8" data-visual-revision="v9" data-ux-revision="v10" data-visual-refinement="v11" data-scene-pack="v12" data-polish="v13" data-theme="dark" data-page="home" data-money-private="true" data-home-scene="night" data-home-scene-preference="auto" data-home-motion="off">
+<body data-reference="v152" data-detail-build="v153" data-final-build="v154" data-schedule-swipe="v155" data-schedule-sheet="v156" data-rhythm-release="v159" data-schedule-visual="v16" data-schedule-polish="v161" data-schedule-reference="v162" data-schedule-history="v163" data-mononoke-build="v15.1" data-mononoke="v15" data-experience="v14" data-ui-version="atmosphere-20261127-v8" data-visual-revision="v9" data-ux-revision="v10" data-visual-refinement="v11" data-scene-pack="v12" data-polish="v13" data-theme="dark" data-page="home" data-money-private="true" data-home-scene="night" data-home-scene-preference="auto" data-home-motion="off">
 <a class="skip-link" href="#page-home">Перейти к содержимому</a>
 <main class="shell">
   <section id="mn-agenda-extra" class="mn-schedule-dock" aria-label="Расписание" hidden>
@@ -301,6 +301,14 @@
             <button type="button" id="mn-schedule-next" aria-label="Следующий день"><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></button>
           </div>
           <p id="mn-schedule-selection-status" class="sr-only" aria-live="polite"></p>
+        </section>
+        <section id="mn-schedule-history" class="mn-schedule-history" aria-label="Сводка дня" hidden>
+          <div class="mn-history-heading"><h3>Сводка дня</h3><button id="mn-schedule-today" class="text-button" type="button">К сегодня ›</button></div>
+          <div id="mn-history-metrics" class="mn-history-metrics"></div>
+          <div id="mn-history-detail" class="mn-history-detail"></div>
+          <div class="mn-history-tools"><button id="mn-history-money" type="button" class="text-button" data-money-toggle>Показать суммы</button><button id="mn-history-open" type="button" class="text-button">Подробности ›</button></div>
+          <button id="mn-history-earlier" type="button" class="mn-history-earlier" hidden>Загрузить предыдущие 7 дней</button>
+          <p id="mn-history-feedback" class="mn-history-feedback" role="status" hidden></p><button id="mn-history-retry" type="button" class="mn-history-earlier" hidden>Повторить загрузку</button>
         </section>
         <section class="mn-schedule-upcoming" aria-label="Ближайшие дни">
           <div class="mn-top-sheet-toolbar"><h3><svg viewBox="0 0 24 24" class="ui-icon" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5h6"/></svg><span id="mn-schedule-list-title">Ближайшие смены</span></h3><button class="text-button" type="button" data-nav="calendar" data-mode="calendar">Весь график ›</button></div>

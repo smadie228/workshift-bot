@@ -2778,7 +2778,177 @@
 
 
   let mnScheduleRows=[],mnScheduleToday="",mnScheduleIndex=0,mnScheduleMode="day",mnScheduleSignature="",mnScheduleScrollTimer=0;
+
+  let mnHistoryDays=7,mnHistoryMonths=new Map(),mnHistoryController=null,mnHistoryRequest=0,mnHistoryLoading="",mnHistoryError="",mnHistoryDotKey="";
+  function historyOffset(day,delta){
+    if(!validCalendarDay(day))return "";
+    const value=new Date(Date.parse(day+"T12:00:00Z")+delta*86400000).toISOString().slice(0,10);
+    return validCalendarDay(value)?value:"";
+  }
+  function historyMonthKey(month){return typeof month==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(month)&&month>="2000-01"&&month<="2100-12";}
+  function historyFloor(){
+    const today=mnScheduleToday||state?.agenda?.today;
+    if(!validCalendarDay(today))return "2000-01-01";
+    const months=Array.isArray(state?.months)?state.months.filter(historyMonthKey):[];
+    if(!connected)return historyOffset(today,-90)||"2000-01-01";
+    // The existing server reports all months containing records or plans.
+    // Always permit the immediately preceding week, even on a new account.
+    const recent=historyOffset(today,-7)||"2000-01-01";
+    const first=months.sort()[0],limit=historyOffset(today,-366)||"2000-01-01";
+    const floor=first&&first+"-01"<recent?first+"-01":recent;
+    return floor>limit?floor:limit;
+  }
+  function historySnapshot(data,month){
+    if(!data||data.month!==month)return null;
+    const days=new Map();
+    if(Array.isArray(data.ledger)){
+      for(const row of data.ledger){
+        if(!row||!validCalendarDay(row.day)||row.day.slice(0,7)!==month)continue;
+        const records=Array.isArray(row.records)?row.records.filter(x=>x&&x.day===row.day).map(x=>({
+          start:x.start,end:x.end,next_day:Boolean(x.next_day),hours:readPaidHours(x.hours),
+          earnings:readPaidHours(x.earnings),break_minutes:readPaidHours(x.break_minutes)
+        })):[];
+        days.set(row.day,{
+          day:row.day,status:row.status,actual_off:Boolean(row.actual_off),
+          plan:row.plan?{status:row.plan.status,start:row.plan.start,end:row.plan.end}:null,
+          hours:readPaidHours(row.hours),earnings:readPaidHours(row.earnings),
+          break_minutes:readPaidHours(row.break_minutes),gross_hours:readPaidHours(row.gross_hours),
+          closed_shifts:Number.isSafeInteger(row.closed_shifts)?row.closed_shifts:records.filter(x=>x.end).length,
+          office_hours:readPaidHours(row.office_hours),comparison:row.comparison,
+          records
+        });
+      }
+    }else if(!connected){
+      // The standalone preview uses explicitly fictional sample records.
+      // No production response is synthesized from incomplete fields.
+      const last=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).getUTCDate();
+      for(let i=1;i<=last;i++){
+        const day=month+"-"+pad(i),plan=(data.plan||[]).find(x=>x.day===day)||null;
+        const records=(data.shifts||[]).filter(x=>x.day===day).map(x=>({
+          start:x.start,end:x.end,next_day:Boolean(x.next_day),hours:readPaidHours(x.hours),
+          earnings:readPaidHours(x.earnings),break_minutes:readPaidHours(x.break_minutes)
+        }));
+        const closed=records.filter(x=>x.end),opened=records.some(x=>!x.end);
+        const sum=key=>closed.length&&closed.every(x=>x[key]!==null)?closed.reduce((v,x)=>v+x[key],0):null;
+        days.set(day,{day,plan,records,status:opened?"open":closed.length?"worked":plan?.status==="off"?"off":plan?.status==="shift"?"missing":"empty",
+          closed_shifts:closed.length,hours:sum("hours"),earnings:sum("earnings"),break_minutes:sum("break_minutes"),gross_hours:null,office_hours:null,comparison:"office_missing"});
+      }
+    }else return null;
+    return days;
+  }
+  function scheduleHistoryEntry(day,sources){
+    const month=day.slice(0,7);
+    if(!sources.has(month)){
+      let source=state?.month===month?historySnapshot(state,month):mnHistoryMonths.get(month);
+      if(!source&&!connected)source=historySnapshot(demoState(month),month);
+      sources.set(month,source);
+    }
+    const source=sources.get(month);
+    const fact=source?.get(day);
+    if(!fact)return {day,status:"history_pending",history:true,loaded:false};
+    return {day,status:fact.status,history:true,loaded:true,fact,plan:fact.plan,
+      start:fact.plan?.start,end:fact.plan?.end,next_day:!!(fact.plan?.start&&fact.plan?.end&&fact.plan.end<=fact.plan.start)};
+  }
+  function historyView(day){
+    if(!day.loaded)return {kind:"unset",title:"История дня",time:"",note:mnHistoryError?"Не удалось загрузить данные":"Данные ещё не загружены",status:"Открыть день"};
+    const f=day.fact,closed=(f.records||[]).filter(x=>x.end),record=closed.length===1?closed[0]:null;
+    const time=record&&/^\d{2}:\d{2}$/.test(record.start||"")&&/^\d{2}:\d{2}$/.test(record.end||"")?record.start+" — "+record.end:"";
+    if(f.status==="open")return {kind:"active",title:"Смена не закрыта",time:"",note:closed.length?"Есть закрытые записи":"Нет окончательного расчёта",status:"В работе"};
+    if(f.status==="worked")return {kind:"worked",title:"Смена завершена",time,note:time?"Факт"+(record.next_day?" · +1 день":""):f.closed_shifts+" "+plural(f.closed_shifts,["закрытая смена","закрытые смены","закрытых смен"]),status:"Записана"};
+    if(f.status==="actual_off"||f.status==="off")return {kind:"off",title:"Выходной",time:"",note:f.status==="actual_off"?"Подтверждённый выходной":"По графику · нет факта",status:"Открыть день"};
+    if(f.status==="missing"||f.status==="planned")return {kind:"unset",title:"Нет отметки",time:"",note:"Был рабочий план · факт не записан",status:"Проверить"};
+    return {kind:"unset",title:"Нет записи",time:"",note:"Фактическая смена отсутствует",status:"Открыть день"};
+  }
+  function historyAllowed(){return !!state&&!sessionLocked&&!document.hidden&&byId("mn-schedule-content")?.dataset.open==="true"&&document.body.dataset.page==="home";}
+  function clearScheduleHistory(){
+    mnHistoryRequest++;mnHistoryController?.abort();mnHistoryController=null;mnHistoryMonths.clear();
+    mnHistoryLoading="";mnHistoryError="";mnHistoryDays=7;mnScheduleSignature="";mnHistoryDotKey="";
+    mnScheduleIndex=Math.max(0,mnScheduleRows.findIndex(x=>x.day===mnScheduleToday));
+    const history=byId("mn-schedule-history");
+    if(history){history.hidden=true;byId("mn-history-metrics").replaceChildren();byId("mn-history-detail").replaceChildren();text("mn-history-feedback","");}
+    if(state?.agenda&&byId("mn-schedule-track"))paintScheduleVisual(state.agenda);
+    else{mnScheduleRows=[];byId("mn-schedule-track")?.replaceChildren();byId("mn-schedule-dots")?.replaceChildren();}
+  }
+  async function loadScheduleHistory(day,force=false){
+    if(!historyAllowed()||!validCalendarDay(day)||day>=mnScheduleToday)return;
+    const month=day.slice(0,7);
+    if(!connected||state.month===month||mnHistoryMonths.has(month)||mnHistoryLoading===month)return;
+    if(!navigator.onLine||!fresh||loading||(securityEnabled&&!securityToken)){
+      mnHistoryError="Нет соединения или данные устарели. Повтори после обновления.";
+      paintScheduleHistorySummary();return;
+    }
+    const sequence=++mnHistoryRequest,epoch=sessionLockEpoch;
+    mnHistoryController?.abort();const controller=new AbortController();mnHistoryController=controller;
+    mnHistoryLoading=month;mnHistoryError="";paintScheduleHistorySummary();
+    const current=()=>sequence===mnHistoryRequest&&epoch===sessionLockEpoch&&historyAllowed()&&!controller.signal.aborted;
+    try{
+      const data=await post("/mini/api/state",{month},controller.signal);
+      if(!current())return;
+      const snapshot=historySnapshot(data,month);
+      if(!snapshot)throw Error("Сводка за месяц недоступна.");
+      mnHistoryMonths.set(month,snapshot);mnHistoryLoading="";mnScheduleSignature="";
+      paintScheduleVisual(state.agenda);
+    }catch(error){
+      if(!current())return;
+      mnHistoryLoading="";mnHistoryError=error.message||"Не удалось загрузить день.";
+      if(error.status===401||error.status===403){setScheduleDrawer(false,true);notify("Нет доступа к истории. Открой кабинет заново.");return;}
+      paintScheduleHistorySummary();
+    }finally{if(sequence===mnHistoryRequest){mnHistoryController=null;mnHistoryLoading="";}}
+  }
+  function paintScheduleHistorySummary(){
+    const box=byId("mn-schedule-history");if(!box)return;
+    const day=mnScheduleRows[mnScheduleIndex],history=historyAllowed()&&mnScheduleMode==="day"&&!!day?.history;
+    box.hidden=!history;
+    const metrics=byId("mn-history-metrics"),details=byId("mn-history-detail");
+    metrics.replaceChildren();details.replaceChildren();
+    byId("mn-history-money").hidden=true;
+    byId("mn-history-feedback").hidden=true;byId("mn-history-retry").hidden=true;text("mn-history-feedback","");
+    if(!history)return;
+    const f=day.fact;
+    const stat=(label,value)=>{const card=append(metrics,"div","mn-history-stat");append(card,"span","",label);append(card,"strong","",value);};
+    const detail=(label,value)=>{const row=append(details,"div","mn-history-line");append(row,"span","",label);append(row,"strong","",value);};
+    const hrs=value=>value===null||value===undefined?"—":formatHours(value);
+    const showMoney=amountsVisible&&!sessionLocked;
+    if(!day.loaded){
+      detail("Состояние",mnHistoryLoading?"Загрузка…":"Данные не загружены");
+      const feedback=byId("mn-history-feedback");feedback.hidden=false;
+      text("mn-history-feedback",mnHistoryError||"Сводка будет доступна после загрузки месяца.");
+      byId("mn-history-retry").hidden=Boolean(mnHistoryLoading);
+    }else{
+      const known=f.hours!==null;
+      stat("Отработано",hrs(f.hours));
+      stat("Перерывы",f.break_minutes===null?"—":f.break_minutes+" мин");
+      stat("Начислено",f.earnings===null?"—":showMoney?money(f.earnings):"•••• ₽");
+      byId("mn-history-money").hidden=f.earnings===null;
+      text("mn-history-money",showMoney?"Скрыть суммы":"Показать суммы");
+      byId("mn-history-money").setAttribute("aria-label",showMoney?"Скрыть денежные суммы":"Показать денежные суммы");
+      byId("mn-history-money").setAttribute("aria-pressed",String(showMoney));
+      const v=historyView(day);
+      detail("Статус",v.title);
+      if(f.closed_shifts>0)detail("Закрытых смен",String(f.closed_shifts));
+      if(f.gross_hours!==null)detail("Всего на смене",hrs(f.gross_hours));
+      if(f.plan?.status==="shift"&&f.plan.start&&f.plan.end)detail("По графику",f.plan.start+" — "+f.plan.end+(f.plan.end<=f.plan.start?" · +1 день":""));
+      else if(f.plan?.status==="off")detail("По графику","Выходной");
+      if(f.office_hours!==null)detail("По табелю",hrs(f.office_hours));
+      if(f.comparison==="difference")detail("Сверка","Есть расхождение");
+      else if(f.comparison==="matched")detail("Сверка","Совпадает с табелем");
+      if(f.status==="open"&&known)detail("Итог","Только закрытые смены");
+      if(!known&&f.status!=="open")detail("Итог","Фактические часы не записаны");
+    }
+    byId("mn-history-earlier").hidden=!(mnScheduleRows[0]?.day>historyFloor());
+    byId("mn-history-earlier").disabled=Boolean(mnHistoryLoading);
+  }
+  function extendScheduleHistory(){
+    if(!historyAllowed()||mnScheduleRows[0]?.day<=historyFloor())return false;
+    const previous=historyOffset(mnScheduleRows[0].day,-1);
+    mnHistoryDays+=7;mnScheduleSignature="";
+    paintScheduleVisual(state.agenda);
+    const index=mnScheduleRows.findIndex(x=>x.day===previous);
+    if(index>=0)moveScheduleVisual(index,true);
+    return true;
+  }
   function scheduleDayView(day){
+    if(day.history)return historyView(day);
     const timeOK=/^\d{2}:\d{2}$/.test(day.start||"")&&/^\d{2}:\d{2}$/.test(day.end||"");
     const plan=day.plan?.status==="shift"||day.status==="planned";
     const off=day.status==="actual_off"||day.status==="off"||day.plan?.status==="off";
@@ -2810,7 +2980,7 @@
     byId("mn-schedule-carousel").hidden=mnScheduleMode!=="day"||!mnScheduleRows.length;
     byId("mn-schedule-mode-day").setAttribute("aria-pressed",String(mnScheduleMode==="day"));
     byId("mn-schedule-mode-week").setAttribute("aria-pressed",String(mnScheduleMode==="week"));
-    byId("mn-schedule-prev").disabled=mnScheduleIndex<=0;
+    byId("mn-schedule-prev").disabled=mnScheduleIndex<=0&&!(mnScheduleRows[0]?.day>historyFloor());
     byId("mn-schedule-next").disabled=mnScheduleIndex>=mnScheduleRows.length-1;
     text("mn-schedule-list-title",mnScheduleMode==="week"?"Ближайшие 7 дней":"Ближайшие смены");
     [...track.children].forEach((el,i)=>{
@@ -2819,9 +2989,24 @@
       el.tabIndex=i===mnScheduleIndex?0:-1;
       if(i===mnScheduleIndex)el.setAttribute("aria-current","true");else el.removeAttribute("aria-current");
     });
-    [...byId("mn-schedule-dots").children].forEach((el,i)=>{
-      el.setAttribute("aria-pressed",String(i===mnScheduleIndex));
-    });
+    const todayIndex=mnScheduleRows.findIndex(d=>d.day===mnScheduleToday);
+    const groupStart=mnScheduleIndex>=todayIndex?todayIndex:Math.max(0,todayIndex-7*Math.ceil((todayIndex-mnScheduleIndex)/7));
+    const groupEnd=Math.min(mnScheduleRows.length,mnScheduleIndex>=todayIndex?todayIndex+7:groupStart+7);
+    const dots=byId("mn-schedule-dots"),key=mnScheduleRows.slice(groupStart,groupEnd).map(d=>d.day).join("|");
+    if(key!==mnHistoryDotKey){
+      mnHistoryDotKey=key;dots.replaceChildren();
+      for(let i=groupStart;i<groupEnd;i++){
+        const dot=append(dots,"button","mn-schedule-dot");dot.type="button";dot.dataset.index=String(i);
+        dot.setAttribute("aria-label",dateLabel(mnScheduleRows[i].day));dot.onclick=()=>moveScheduleVisual(i,true);
+      }
+    }
+    [...dots.children].forEach(el=>el.setAttribute("aria-pressed",String(Number(el.dataset.index)===mnScheduleIndex)));
+    const historical=mnScheduleMode==="day"&&!!selected?.history;
+    const upcoming=byId("agenda-days").closest(".mn-schedule-upcoming");
+    if(upcoming)upcoming.hidden=historical;
+    panel.dataset.historyView=String(historical);
+    paintScheduleHistorySummary();
+    if(historical&&announce&&!selected.loaded)void loadScheduleHistory(selected.day);
     for(const row of list.querySelectorAll(".agenda-day")){
       row.hidden=mnScheduleMode==="day"&&row.dataset.day===selected?.day;
     }
@@ -2829,6 +3014,7 @@
   }
   function moveScheduleVisual(index,smooth=false,announce=true){
     if(!mnScheduleRows.length)return;
+    if(index<0&&extendScheduleHistory())return;
     mnScheduleIndex=Math.max(0,Math.min(mnScheduleRows.length-1,index));
     syncScheduleVisual(announce);
     const track=byId("mn-schedule-track"),card=track?.children[mnScheduleIndex];
@@ -2849,15 +3035,23 @@
   function paintScheduleVisual(agenda){
     const track=byId("mn-schedule-track"),dots=byId("mn-schedule-dots"),list=byId("agenda-days");
     if(!track||!dots||!list)return false;
-    const rows=(agenda.days||[]).filter(day=>validCalendarDay(day.day)).slice(0,7);
-    const signature=JSON.stringify([agenda.today,rows.map(d=>[d.day,d.status,d.plan?.status,d.start,d.end,d.next_day])]);
-    if(signature===mnScheduleSignature)return true;
+    const future=(agenda.days||[]).filter(day=>validCalendarDay(day.day)).slice(0,7);
+    const past=[],sources=new Map();
+    mnScheduleToday=agenda.today;
+    const floor=historyFloor();
+    for(let i=mnHistoryDays;i>=1;i--){
+      const date=historyOffset(agenda.today,-i);
+      if(date&&date>=floor)past.push(scheduleHistoryEntry(date,sources));
+    }
+    const rows=past.concat(future);
+    const signature=JSON.stringify([agenda.today,rows.map(d=>[d.day,d.status,d.plan?.status,d.start,d.end,d.next_day,d.loaded,d.fact])]);
+    if(signature===mnScheduleSignature){paintScheduleHistorySummary();return true;}
     const selected=mnScheduleRows[mnScheduleIndex]?.day;
     mnScheduleSignature=signature;mnScheduleRows=rows;mnScheduleToday=agenda.today;
-    track.replaceChildren();dots.replaceChildren();list.replaceChildren();
+    track.replaceChildren();dots.replaceChildren();list.replaceChildren();mnHistoryDotKey="";
     rows.forEach((day,i)=>{
       const v=scheduleDayView(day);
-      const card=append(track,"button","mn-schedule-card");card.type="button";card.dataset.day=day.day;card.dataset.kind=v.kind;
+      const card=append(track,"button","mn-schedule-card");card.type="button";card.dataset.day=day.day;card.dataset.kind=v.kind;card.dataset.history=String(Boolean(day.history));
       card.setAttribute("aria-label",dateLabel(day.day)+", "+v.title+(v.time?", "+v.time:"")+", открыть день");
       const head=append(card,"span","mn-schedule-card-head");
       const date=append(head,"span","mn-schedule-card-date");
@@ -2866,16 +3060,15 @@
       const side=append(card,"span","mn-schedule-side-date");side.setAttribute("aria-hidden","true");
       append(side,"span","",scheduleDateText(day.day,{weekday:"short"}));
       append(side,"strong","",String(Number(day.day.slice(8))));scheduleGlyph(side,v.kind);
-      const tag=append(head,"span","mn-schedule-card-type");scheduleGlyph(tag,v.kind);if(v.time)append(tag,"span","",v.title);else tag.setAttribute("aria-label",v.title);
+      const tag=append(head,"span","mn-schedule-card-type");scheduleGlyph(tag,v.kind);if(day.history)append(tag,"span","",day.loaded&&(day.fact.status==="worked"||day.fact.status==="open"||day.fact.status==="actual_off")?"Факт":"История");else if(v.time)append(tag,"span","",v.title);else tag.setAttribute("aria-label",v.title);
       const bottom=append(card,"span","mn-schedule-card-bottom");
       append(bottom,"strong","mn-schedule-card-time",v.time||v.title);
       append(bottom,"small","mn-schedule-card-note",v.note);
       const badge=append(bottom,"span","mn-schedule-card-status");
-      if(v.time){const check=append(badge,"span","mn-schedule-plan-check");check.setAttribute("aria-hidden","true");check.innerHTML='<svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><path d="m5 12 4 4L19 6"/></svg>';}
-      append(badge,"span","",v.time?"В плане":"Открыть день");if(!v.time)append(badge,"span","mn-schedule-status-arrow","›");
+      if(v.time&&!day.history){const check=append(badge,"span","mn-schedule-plan-check");check.setAttribute("aria-hidden","true");check.innerHTML='<svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><path d="m5 12 4 4L19 6"/></svg>';}
+      append(badge,"span","",day.history?"Сводка дня":v.time?"В плане":"Открыть день");if(!v.time||day.history)append(badge,"span","mn-schedule-status-arrow","›");
       card.onclick=()=>i!==mnScheduleIndex?moveScheduleVisual(i,true):openCalendarDay(day.day);
-      const dot=append(dots,"button","mn-schedule-dot");dot.type="button";
-      dot.setAttribute("aria-label",dateLabel(day.day));dot.onclick=()=>moveScheduleVisual(i,true);
+      if(day.history)return;
       const row=append(list,"button","agenda-day mn-schedule-day-row");row.type="button";row.dataset.day=day.day;row.dataset.mnAgendaKind=v.kind;
       if(day.day===agenda.today)row.setAttribute("aria-current","date");
       const dateBox=append(row,"span","mn-schedule-row-date");
@@ -2920,6 +3113,11 @@
   function initScheduleVisual(){
     const track=byId("mn-schedule-track");
     if(!track)return;
+    byId("mn-schedule-today").onclick=()=>moveScheduleVisual(mnScheduleRows.findIndex(d=>d.day===mnScheduleToday),true);
+    byId("mn-history-open").onclick=()=>{const day=mnScheduleRows[mnScheduleIndex];if(day?.history&&historyAllowed())openCalendarDay(day.day);};
+    byId("mn-history-earlier").onclick=()=>extendScheduleHistory();
+    byId("mn-history-retry").onclick=()=>{const day=mnScheduleRows[mnScheduleIndex];if(day?.history&&!day.loaded&&!mnHistoryLoading)void loadScheduleHistory(day.day,true);};
+    new MutationObserver(()=>paintScheduleHistorySummary()).observe(document.body,{attributes:true,attributeFilter:["data-money-private"]});
     byId("mn-schedule-mode-day").onclick=()=>{mnScheduleMode="day";syncScheduleVisual();moveScheduleVisual(mnScheduleIndex,false,false);};
     byId("mn-schedule-mode-week").onclick=()=>{mnScheduleMode="week";syncScheduleVisual();byId("mn-schedule-scroll").scrollTop=0;};
     byId("mn-schedule-prev").onclick=()=>moveScheduleVisual(mnScheduleIndex-1,true);
@@ -2934,6 +3132,14 @@
     };
     track.addEventListener("scroll",()=>{queueScheduleDepth();clearTimeout(mnScheduleScrollTimer);mnScheduleScrollTimer=setTimeout(settle,110)},{passive:true});
     track.addEventListener("scrollend",settle,{passive:true});
+    let edgeStart=null;
+    track.addEventListener("touchstart",e=>{edgeStart=e.touches.length===1&&track.scrollLeft<3?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true});
+    track.addEventListener("touchend",e=>{
+      const start=edgeStart;edgeStart=null;
+      const t=e.changedTouches[0];
+      if(start&&t&&mnScheduleIndex===0&&t.clientX-start.x>65&&Math.abs(t.clientY-start.y)<45)extendScheduleHistory();
+    },{passive:true});
+    track.addEventListener("touchcancel",()=>{edgeStart=null;},{passive:true});
     track.addEventListener("keydown",e=>{
       if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
       e.preventDefault();moveScheduleVisual(e.key==="Home"?0:e.key==="End"?mnScheduleRows.length-1:mnScheduleIndex+(e.key==="ArrowLeft"?-1:1),true);
@@ -2975,6 +3181,7 @@
       byId("mn-schedule-back").focus({preventScroll:true});
       try{tg?.BackButton?.show?.();}catch(e){}
     }else if(!open&&wasOpen){
+      if(byId("mn-schedule-history"))clearScheduleHistory();
       if(byId("day-sheet").hidden&&byId("workspace-sheet").hidden){try{tg?.BackButton?.hide?.();}catch(e){}}
       if(restoreFocus&&!dock.hidden&&!sessionLocked&&document.body.dataset.page==="home")toggle.focus({preventScroll:true});
     }

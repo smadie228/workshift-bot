@@ -1,0 +1,90 @@
+{
+  "release": "rhythm-20261211-v16.3-history",
+  "status": "local-acceptance-passed",
+  "base": "V16.2",
+  "productionBase": "V16",
+  "checks": 693,
+  "files": {
+    "app.css": "bed74a83c159ef90e81f83469f4735e356e560636d209f7472e6dc74091ed18e",
+    "app.js": "6b7ae6b49bd749b1d2293af217ed3757ac11fdeef6ad90a0dc34a1262247ec3a",
+    "index.html": "2280e53c0521c7ee2aaf94e266e9e105daa01b55b2c4acb32f42e8d1fcae8e78"
+  },
+  "reports": {
+    "sheet-qa/report.json": {
+      "status": "passed",
+      "checks": 39,
+      "sha256": "4cb1b8ceb9717d23f126cf6bec7412af91bda8d53855cafe722c798bd970c3ff"
+    },
+    "qa/report.json": {
+      "status": "passed",
+      "checks": 24,
+      "sha256": "c0b7187ff8cf79b3040dc7a26061bc1a1d10599ca870613d6dbdbb0a7e2acfba"
+    },
+    "regression-v14/report.json": {
+      "status": "passed",
+      "checks": 38,
+      "sha256": "ffaf7e3d4142b97047cc66727769e7bf7ef3b78f7fc46eab8bc6f331da64cd1b"
+    },
+    "security-release/report.json": {
+      "status": "passed",
+      "checks": 157,
+      "sha256": "dd56cbae05e67348965a2803cd1a5fa605b158d74103122c4e83bdbd5b285f30"
+    },
+    "dashboard-qa/report.json": {
+      "status": "passed",
+      "checks": 27,
+      "sha256": "9d4f4d3438e5a319b9058abee320b65e250a66036fcbd4919e8ae17141cc0de2"
+    },
+    "host-bridge-report.json": {
+      "status": "passed",
+      "checks": 17,
+      "sha256": "2ed980231b800a86856a3ef40404d3d5611fcfe2e379053127814069a51f17d5"
+    },
+    "gesture-recovery-report.json": {
+      "status": "passed",
+      "checks": 12,
+      "sha256": "df3a358195f28e1735f8c52ce0a1e74545abb9686201e625f1c077143d4b5b36"
+    },
+    "acceptance/report.json": {
+      "status": "passed",
+      "checks": 36,
+      "sha256": "a3c0f2cc477a98243903035882ce9c4db7ac087a3e032cc58a1acaace1b48d6e"
+    },
+    "design-release/report.json": {
+      "status": "passed",
+      "checks": 264,
+      "sha256": "e3f305881d942ffd4cc729135b8138f8e07d4167f355e99218f3c491ef79d246"
+    },
+    "schedule-visual-qa/report.json": {
+      "status": "passed",
+      "checks": 46,
+      "sha256": "c605ed1d2da1d74293379f60902c5a6c61caa3d426909a9ed9dadeb467cdf451"
+    },
+    "polish-qa/report.json": {
+      "status": "passed",
+      "checks": 13,
+      "sha256": "a2015a7e9f7eedbaafb3b89ec93408cbe523b901f3d75cda823d129dc41731c4"
+    },
+    "history-qa/report.json": {
+      "status": "passed",
+      "checks": 20,
+      "sha256": "7eea3011ba53514389c1dc9611096da69a00d3637106db0695ed9007149b3fce"
+    }
+  },
+  "productionChanged": false,
+  "nativeTelegramVerified": false,
+  "serverLogicChanged": false,
+  "productionDataUsed": false,
+  "unchangedHomeMarkup": true,
+  "priorCssPreserved": true,
+  "unchangedJsOutsideSchedule": true,
+  "history": {
+    "initialPastDays": 7,
+    "futureDaysIncludingToday": 7,
+    "olderDaysPerPage": 7,
+    "maxPastDays": 366,
+    "endpoint": "existing read-only /mini/api/state",
+    "financialPrivacy": "existing amount visibility; session-only historical cache; no local persistence",
+    "verifiedMockAuthenticatedApi": true
+  }
+}
