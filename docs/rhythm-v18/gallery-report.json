@@ -1,0 +1,28 @@
+{
+  "release": "rhythm-20261211-v18",
+  "ui_commit": "9d3233b87ae363bfc6ffded0a0312f5999c3b6bf",
+  "captured_with": "Chromium / local demonstration server",
+  "production_data_used": false,
+  "authenticated_api_used": false,
+  "screenshots": [
+    "mobile-home-dark.png",
+    "mobile-calendar-dark.png",
+    "mobile-finance-dark.png",
+    "mobile-settings-dark.png",
+    "mobile-schedule-dark.png",
+    "mobile-schedule-history-dark.png",
+    "mobile-calendar-day-dark.png",
+    "mobile-day-editor-dark.png",
+    "mobile-analytics-dark.png",
+    "mobile-payment-dark.png",
+    "mobile-home-light.png",
+    "mobile-home-dusk.png",
+    "mobile-home-forest.png",
+    "mobile-pin-lock.png",
+    "desktop-overview-dark.png",
+    "desktop-finance-light.png"
+  ],
+  "count": 16,
+  "errors": [],
+  "unexpected_requests": []
+}

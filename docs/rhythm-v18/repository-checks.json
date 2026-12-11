@@ -1,0 +1,26 @@
+{
+  "release": "V18",
+  "gallery_capture": "passed",
+  "new_screenshots": 16,
+  "public_image_verification": "passed",
+  "approved_images": 195,
+  "release_acceptance": {
+    "passed": 811,
+    "total": 811,
+    "suites": 16
+  },
+  "additional_legacy_server_check": {
+    "status": "failed",
+    "executed": 423,
+    "failures": 3,
+    "errors": 4,
+    "observations": [
+      "Three assertions reference the previous UI naming or wording.",
+      "Two errors are missing PDF-related dependencies in the Windows environment.",
+      "One legacy staging assertion and one Windows loopback connection error remain unresolved."
+    ],
+    "scope": "Separate from V18 release acceptance; no runtime changes made to force this suite to pass."
+  },
+  "native_telegram_v18_verified": false,
+  "production_data_used": false
+}

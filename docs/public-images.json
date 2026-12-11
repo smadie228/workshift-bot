@@ -1,0 +1,1370 @@
+{
+  "description": "Explicitly reviewed decorative artwork and fictional UI screenshots; never add user exports.",
+  "images": {
+    "assets/screenshots/desktop-finance-light.png": {
+      "sha256": "569396becad338e4b328b05c10a2fcb4fce784416eb0d9a28506688e3b42358e",
+      "bytes": 418700,
+      "format": "PNG",
+      "width": 1024,
+      "height": 1100
+    },
+    "assets/screenshots/desktop-overview-dark.png": {
+      "sha256": "773161ea6d42f071dee899e83ec71f2e195190df8d6286868e59ce3f66874dc6",
+      "bytes": 658888,
+      "format": "PNG",
+      "width": 1024,
+      "height": 1100
+    },
+    "assets/screenshots/mobile-analytics-dark.png": {
+      "sha256": "415d677b229f3282dad907e0df424a0444749559f87ecb0201358370e2493f60",
+      "bytes": 180339,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-calendar-dark.png": {
+      "sha256": "36b71e4e2733b8e07fe9f8ba2a8ec048bb46d13ffefc7c1a4d5a278e200b5ce1",
+      "bytes": 250030,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-calendar-day-dark.png": {
+      "sha256": "bb3e163cc1dd1ccac8402d2bf31f8b7e28b6946ea7a04a11e4f77c24d30d300b",
+      "bytes": 217225,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-day-editor-dark.png": {
+      "sha256": "7ec8c6fb1f7687ba0576f1be5fb66e88fe729a31843d88f404da5bd89bab7b86",
+      "bytes": 196598,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-finance-dark.png": {
+      "sha256": "884f2d88fe025f137d42e8667e727217bc931f8b6b7b0ab84b9d3e160a36e581",
+      "bytes": 245382,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-home-dark.png": {
+      "sha256": "54113c3ee0a03b4ffcefc7aa823cfc538649435627e87ad13d5d173ec915cf1a",
+      "bytes": 328837,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-home-dusk.png": {
+      "sha256": "484665410ad32ab3c5cdeb5c52c499fda0a286837611d6bf23cb09be28e79c1b",
+      "bytes": 354391,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-home-forest.png": {
+      "sha256": "cb873be0a09fafa782bdd92f88ce18356c1390548a2cb059f7ffa8d59937bf0d",
+      "bytes": 375979,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-home-light.png": {
+      "sha256": "073b3e0c708ed0b641bb31264b611d7011aea46ca4b8bb41ae50b36e0674caec",
+      "bytes": 272315,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-payment-dark.png": {
+      "sha256": "ba3bac040ab856ff91f223d82df7872a39dd774669bc7553f6256398c76ce508",
+      "bytes": 129616,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-pin-lock.png": {
+      "sha256": "d308e84ae5c7c6185a2a728259058baba454c07b726e236feedb1a98ba68186b",
+      "bytes": 138218,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-schedule-dark.png": {
+      "sha256": "cadd71b64de33bafd77798bf3da951a6dd8c5aa2f0b8ea66f6232f824c9dfa06",
+      "bytes": 289144,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-schedule-history-dark.png": {
+      "sha256": "8b87455b23d7005371bfe9ca1d9da0adfc11478659dd85c1ac67dbab0648fb87",
+      "bytes": 261753,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "assets/screenshots/mobile-settings-dark.png": {
+      "sha256": "32caad2dd97a23982cab2066883c5fb4c074673f7e969cc1b6f1a1590e23a450",
+      "bytes": 273079,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16.1/02-day.png": {
+      "sha256": "d37dd740756dda6e8bedd96016749902e6ca97750d957cc3a8854be203f9f9d2",
+      "bytes": 291745,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16.1/03-swiped.png": {
+      "sha256": "207ac0ba283983f32a8e26efee497ef2b34bd2b609dffffb9ed0d8a846733fb8",
+      "bytes": 300482,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16.1/04-off.png": {
+      "sha256": "748797f3a5498b116ff94e5e970b7464d538f85b7d8f5258e5d856266a379208",
+      "bytes": 291660,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16.1/06-week.png": {
+      "sha256": "2c948919157a6832653e2d70b7fc2a213416d110349e83cf20406f0f61ea7d4e",
+      "bytes": 230290,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16.1/08-small.png": {
+      "sha256": "a2309dba31c07d4bf7caad59f26288dc78d510af1a2313848a722ab8828ede35",
+      "bytes": 192649,
+      "format": "PNG",
+      "width": 320,
+      "height": 620
+    },
+    "docs/rhythm-v16.1/comparison.jpg": {
+      "sha256": "7790215de9c01740f405d521825b727606e621d6b53d54b7e9e319d19080e3f3",
+      "bytes": 139725,
+      "format": "JPEG",
+      "width": 1238,
+      "height": 712
+    },
+    "docs/rhythm-v16.2/02-day.png": {
+      "sha256": "fd35600ac05b9f230343ce42ba88fa70f5a1106603a2bb253f404f796ea5b895",
+      "bytes": 279325,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16.2/03-swiped.png": {
+      "sha256": "ea2d53334e056269ca519260e7289e157c219baf2a5d3c81bfa12c24c697e868",
+      "bytes": 292023,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16.2/04-off.png": {
+      "sha256": "1b0f32cf719c3793883b20ba8caf5ef1567751b17c8860f2cbc40583c6acba6a",
+      "bytes": 315144,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16.2/06-week.png": {
+      "sha256": "f8debe9805cfe9f483a909abb6fe8fd65da86833be95cc4a1c3673f046be1d19",
+      "bytes": 272820,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16.2/08-small.png": {
+      "sha256": "94e9606cf79752d2de9009a2efeed03a78154493601dd31c8f7c596e9a7bf8bc",
+      "bytes": 191230,
+      "format": "PNG",
+      "width": 320,
+      "height": 620
+    },
+    "docs/rhythm-v16.2/comparison.jpg": {
+      "sha256": "318ba4ef3788537cdf8773378aa68afd5cc60834213a46d3a91488e05a39e44c",
+      "bytes": 129314,
+      "format": "JPEG",
+      "width": 1238,
+      "height": 712
+    },
+    "docs/rhythm-v16.2/reference-art/schedule-ref-header.webp": {
+      "sha256": "51fa08ca9ef5829a71129e2e9200b636a58d54478db4cd0d3ff60b1c17837819",
+      "bytes": 10176,
+      "format": "WEBP",
+      "width": 760,
+      "height": 157
+    },
+    "docs/rhythm-v16.2/reference-art/schedule-ref-maple.webp": {
+      "sha256": "0a80d187c202e39d0deb2e4b7194212b7a8a88b25278b3631a49e6b0c02ce342",
+      "bytes": 2318,
+      "format": "WEBP",
+      "width": 240,
+      "height": 103
+    },
+    "docs/rhythm-v16.2/reference-art/schedule-ref-night.webp": {
+      "sha256": "49ffcdee55a2ba160b54d58f3ad036161bce3a603e9d94a7cf6f9afe8d74038d",
+      "bytes": 16276,
+      "format": "WEBP",
+      "width": 638,
+      "height": 414
+    },
+    "docs/rhythm-v16.2/reference-art/schedule-ref-rest.webp": {
+      "sha256": "fbec625e86d3883318b23e79d5a9b36d14d35709d969dd4d994dd93f20fb9b15",
+      "bytes": 1506,
+      "format": "WEBP",
+      "width": 240,
+      "height": 103
+    },
+    "docs/rhythm-v16.2/reference-art/schedule-ref-river.webp": {
+      "sha256": "1a4b4225be777714181cf1f0dbc0f02c00d9c2f210bd52a04be56f43c268f08f",
+      "bytes": 16316,
+      "format": "WEBP",
+      "width": 760,
+      "height": 172
+    },
+    "docs/rhythm-v16.3/01-today-phone.png": {
+      "sha256": "6a8df0d20d5b8a13e7d5c4dc0f10a3067eec9fccd65419bcd338d8e16b3c5640",
+      "bytes": 264228,
+      "format": "PNG",
+      "width": 393,
+      "height": 718
+    },
+    "docs/rhythm-v16.3/02-yesterday-private.png": {
+      "sha256": "8c54d0401e67065c72038fd8c400db597b189da7cac5697abb5596287df86b87",
+      "bytes": 248158,
+      "format": "PNG",
+      "width": 393,
+      "height": 718
+    },
+    "docs/rhythm-v16.3/03-previous-month.png": {
+      "sha256": "e4244708b8f35eabd46b2d24fc241f3ae533b41d117b486a744c9c4ff5e1d9f3",
+      "bytes": 248095,
+      "format": "PNG",
+      "width": 393,
+      "height": 718
+    },
+    "docs/rhythm-v16.4/collapsed-320.png": {
+      "sha256": "ba264a93d12a1b9652ac075e48d2c10e329018f35ea0dfbc5303359ebedc11e4",
+      "bytes": 157350,
+      "format": "PNG",
+      "width": 320,
+      "height": 620
+    },
+    "docs/rhythm-v16.4/collapsed-390.png": {
+      "sha256": "af7a030eb91aa3e12a682d498f21c7505d8e2b8f7207da50445b250e78e760ff",
+      "bytes": 296132,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16.4/collapsed-430.png": {
+      "sha256": "4eb93bb64d66643097fe39f67b24383c2692da6616c58517386d776fa34a5acd",
+      "bytes": 286033,
+      "format": "PNG",
+      "width": 430,
+      "height": 800
+    },
+    "docs/rhythm-v16.4/expanded-320.png": {
+      "sha256": "7afa00b9550dc74ea0e01bd1dda52c858a1f7fd90cc00b6cea0ee41ca17eeb54",
+      "bytes": 142716,
+      "format": "PNG",
+      "width": 320,
+      "height": 620
+    },
+    "docs/rhythm-v16.4/expanded-390.png": {
+      "sha256": "d0ccf572102444208eaab1e1e4d1a4127f959c351bcfb95f3a97b964dcf1c50a",
+      "bytes": 224429,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16.4/expanded-430.png": {
+      "sha256": "8e3f587f838852a654e4929365ae308fd2ba249ce83e69dcd7d006773e535bd4",
+      "bytes": 217239,
+      "format": "PNG",
+      "width": 430,
+      "height": 800
+    },
+    "docs/rhythm-v16/day-390.png": {
+      "sha256": "35bb6869f3914708fa091cb37687b00e0023ebb2a24184f421c48b4a75fa529b",
+      "bytes": 278235,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16/forest-390.png": {
+      "sha256": "253aab6cebf5646a4a1a2c96f6ddd2c385536a25d3a3d0c5c4221223144f9ac8",
+      "bytes": 278276,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16/light-390.png": {
+      "sha256": "5ed839873ede15f475625b43d5f9998e31828fff4e54464e8380da74ffab6124",
+      "bytes": 214209,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16/off-day-390.png": {
+      "sha256": "416c322e05bce4326515d0c704b8fc6dbc81bb626ba4bd8d716d2eb2aefe1095",
+      "bytes": 281901,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16/swiped-390.png": {
+      "sha256": "0a4ca8ecf684df6811b61f46db0e7192e6557b5b399ec5862541739bdc46ebe7",
+      "bytes": 289751,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v16/week-390.png": {
+      "sha256": "c69d715a82a027cae76afa0fc716ba6eb31131b09ce472c10ecc52d54617beea",
+      "bytes": 247056,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17.1/bulk-390.png": {
+      "sha256": "31f4477176caaf79cc5b71a8004a72fda989db06a0cedaf2bc29f132af552877",
+      "bytes": 223937,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17.1/comparison.jpg": {
+      "sha256": "1598561d20743e4ade5f1e9d2d12ee811987d34f72d6c6e105652331bb0be3d5",
+      "bytes": 125870,
+      "format": "JPEG",
+      "width": 1260,
+      "height": 820
+    },
+    "docs/rhythm-v17.1/full-1024.png": {
+      "sha256": "33f29a4dfd45c927297a6acab243b5ea23557a70c976ae5c2c9a15404db2aae2",
+      "bytes": 684222,
+      "format": "PNG",
+      "width": 1024,
+      "height": 1471
+    },
+    "docs/rhythm-v17.1/full-390.png": {
+      "sha256": "8dd6cdfe44c8619f956a5bd03e08d484492594a65d818d18926211a04aa91392",
+      "bytes": 449425,
+      "format": "PNG",
+      "width": 390,
+      "height": 1836
+    },
+    "docs/rhythm-v17.1/light-390.png": {
+      "sha256": "912eddeb186eb65c60f5160a4d8f5a5044dd433b90d5b140204670209e49b2b0",
+      "bytes": 190525,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17.1/list-390.png": {
+      "sha256": "1874afb200428f4f20e278b72927351304e561aa60d7f562db8c42a25aa27e69",
+      "bytes": 204038,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17.1/month-320.png": {
+      "sha256": "b543de1b709621958b802fbf68f83d51afc4721e846cebafcf3577fb95fa8845",
+      "bytes": 156204,
+      "format": "PNG",
+      "width": 320,
+      "height": 620
+    },
+    "docs/rhythm-v17.1/month-390.png": {
+      "sha256": "36b71e4e2733b8e07fe9f8ba2a8ec048bb46d13ffefc7c1a4d5a278e200b5ce1",
+      "bytes": 250030,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17.1/selected-390.png": {
+      "sha256": "6828ddd8f87159787564251f67eb6e0fae9085ec8b37799f4d006a2403e53654",
+      "bytes": 217505,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17.1/stats-320.png": {
+      "sha256": "bf2bc359fdcb6409fafbce11b70619108d27fca7d9d44b3527f089c5696ad84b",
+      "bytes": 128977,
+      "format": "PNG",
+      "width": 320,
+      "height": 620
+    },
+    "docs/rhythm-v17.1/stats-390.png": {
+      "sha256": "68d764a9ef7a8a9f960e48bb62f436a56691820bc3570da55a7e6141bd15821e",
+      "bytes": 181151,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17.1/tools-390.png": {
+      "sha256": "1ccd897427d8a45e56108c703ee962956ed8dafe04a99da33b9e8982ab874852",
+      "bytes": 207840,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17/before-list.png": {
+      "sha256": "669907a48aea2651eda17bdc6ad4b6b42df05c665ce4ea7ff31bacd24145b221",
+      "bytes": 135483,
+      "format": "PNG",
+      "width": 390,
+      "height": 1768
+    },
+    "docs/rhythm-v17/before-month.png": {
+      "sha256": "ac9b49132b9551e522c06d24591eb5fb2ffb6e385f47718b1e371e0917250fe2",
+      "bytes": 217558,
+      "format": "PNG",
+      "width": 390,
+      "height": 1001
+    },
+    "docs/rhythm-v17/bulk-390.png": {
+      "sha256": "78cbc2f3cf51449f71ff17ff511e5f7097ef7b584452cda2982e2fedd90bfdd4",
+      "bytes": 243100,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17/comparison.jpg": {
+      "sha256": "2c30ddc5722f51bc4ff81bf48893b5135a84a57c2b3b7ab67efd3e0d064918a1",
+      "bytes": 124418,
+      "format": "JPEG",
+      "width": 1164,
+      "height": 812
+    },
+    "docs/rhythm-v17/full-month-390.png": {
+      "sha256": "aa71ba540eb352456b99e378d955a7a795c2f7e033e962835f2fe2f87f33f6cc",
+      "bytes": 279193,
+      "format": "PNG",
+      "width": 390,
+      "height": 1045
+    },
+    "docs/rhythm-v17/large-text-320.png": {
+      "sha256": "8b4588585dc832afcddfc4ccf67954d5d237ecaff2466e3f71ad471b7479cc2c",
+      "bytes": 355192,
+      "format": "PNG",
+      "width": 320,
+      "height": 3678
+    },
+    "docs/rhythm-v17/light-390.png": {
+      "sha256": "8b9311d3be007c5bd99f81e0ee50d7b44d7432f6034a8a0afd97f88cb131f411",
+      "bytes": 179402,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17/list-390.png": {
+      "sha256": "5f2a8931fd0b831f51161e3ce11337fd1068d8acca1b881ea6ad8beeac95951e",
+      "bytes": 195949,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17/month-1024.png": {
+      "sha256": "8a9672fea3f59b9b559b4ccc4dbe74a29366954b886ba43010eecfd5de6f5329",
+      "bytes": 350333,
+      "format": "PNG",
+      "width": 1024,
+      "height": 850
+    },
+    "docs/rhythm-v17/month-320.png": {
+      "sha256": "d4dfb216b5901a589fc08b0eb8e292d867fc33977d49e3dfa77b448727f82623",
+      "bytes": 171333,
+      "format": "PNG",
+      "width": 320,
+      "height": 620
+    },
+    "docs/rhythm-v17/month-390.png": {
+      "sha256": "7b8e26bd8101a7aa22920d4aca7bb38a2e4a3322eb76acfcab23763ba174da13",
+      "bytes": 252853,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17/selected-390.png": {
+      "sha256": "5184634f4e3fd4751ea000b79cbb4ad9a5ea6e7ddfcd7648fb72faebb4525b6c",
+      "bytes": 245737,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v17/tools-390.png": {
+      "sha256": "210c588712847939a267db9dea025692b836ade5f8ae2988be4f4ed4f4eaf143",
+      "bytes": 205185,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v18/01-home.png": {
+      "sha256": "f1ffd39e844789fb3a26aaf87f7795625ceffb680f19a84e2edadb63d1c57652",
+      "bytes": 271482,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/02-correction.png": {
+      "sha256": "afd131766d80f14a4067340c7490c6c33f18bd470a6c3d2a7a61c371b75ede48",
+      "bytes": 192493,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/03-time-recovery.png": {
+      "sha256": "a6b2204df4fe914b3802898a5ec267f3814fa57fa47db370865b472cf6337016",
+      "bytes": 180964,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/04-add-shift.png": {
+      "sha256": "63140865cd5453aa0293e769b92485a91b21a012fe1799910ba577387e756795",
+      "bytes": 192490,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/05-schedule.png": {
+      "sha256": "e890ef8e672e1fd9088ed4dd983768fcfc52870112f3aa2a1b0310111a2d5b1f",
+      "bytes": 260382,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/06-schedule-history.png": {
+      "sha256": "3793f91277da7fb2b550b01f771f8ed2e9c09a7e48aab0968ea75e12fbc241cb",
+      "bytes": 239041,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/07-schedule-week.png": {
+      "sha256": "a8c5a72cc5b9508fa0f226cfbfe63de480df3a97dcf9e7c0636745f360401cc8",
+      "bytes": 239631,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/08-calendar.png": {
+      "sha256": "5dc23534e90830720091f631f44888144b0484c6e7aca47f3727b166e52c8aa0",
+      "bytes": 216601,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/09-day-plan.png": {
+      "sha256": "c6fc7078234aaea4bb34225ca69ae9f9e02f2214e67d200d6c96b97ba6ccc5d0",
+      "bytes": 175570,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/10-day-fact.png": {
+      "sha256": "9317c6a1183701efdbfd1b2fb2f8a200733a48e1a1e81e4e47307f490a6c18c8",
+      "bytes": 183417,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/11-actual-edit.png": {
+      "sha256": "fa50a4a64434cf3c7f4fe987946594796b2d61a7cab5a7ef561df9af184f1782",
+      "bytes": 177403,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/12-breaks.png": {
+      "sha256": "732b36ee772449084882d9802b95ed485c40cc37e6aef803e50086cb0fde72cc",
+      "bytes": 179933,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/13-calendar-tools.png": {
+      "sha256": "d912c428efb36eefa133a3e2114b61912fcb236b26c42392eb3e1c598adc03ae",
+      "bytes": 188123,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/14-bulk.png": {
+      "sha256": "f3c74cc3dc01aed5a125633d1f992349273be6912ce87a4e14f4e2f0570e2b15",
+      "bytes": 165442,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/15-money.png": {
+      "sha256": "56337f953f98804ab9b0b94bc2b19a1d5ac896978570788b1f274436218de31d",
+      "bytes": 215623,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/16-payment-private.png": {
+      "sha256": "b5f2ae3594a2ef430a9857d45eea9a83f90b31a7679f29ac7a0f27ee9ce5d9da",
+      "bytes": 121382,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/17-payment-form.png": {
+      "sha256": "8b7e7aff81dd2431a96418f0d02ccdccc31ec25edd0d6dc38ca9b0d1d4ca4888",
+      "bytes": 169687,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/18-adjustment.png": {
+      "sha256": "9cd499afa816f9add62e2f949764babdbd43499c935bc5e936365874bb90f6fd",
+      "bytes": 161468,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/19-more.png": {
+      "sha256": "e8596c934dac213cb879f765088f9d1fa6cd160a9163b192bde57bbf91bfed4b",
+      "bytes": 255537,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/20-money-records.png": {
+      "sha256": "f4b9fe4dd6cc5a067d02cd334caf752b07b00f00d845e17fc8e32df8159ecbc3",
+      "bytes": 160573,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/21-workspace-settings.png": {
+      "sha256": "e642d532540f866635f83b713882c240a0f94eda73d478be69a4881dabc1293c",
+      "bytes": 175484,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/22-default-break.png": {
+      "sha256": "ae966e13ee7aa950eca8a63eb5bcb65c976a2fd4d4e030a35f25fcf23b3b60cc",
+      "bytes": 146606,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/23-rate.png": {
+      "sha256": "2382221792388997a12e5f669005bd25748299b83499150ea9b69e36b6dbe63d",
+      "bytes": 160784,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/24-recurring.png": {
+      "sha256": "c15e90310d6aa98d10fe967cd9ae7aca0728d1db45ede822a5f5e754d9e4982c",
+      "bytes": 166250,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/25-reports.png": {
+      "sha256": "2b31e2c7028bcc551630e622e24a128a39b6a0b3bf00bf5d112f42d59ba431fc",
+      "bytes": 169562,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/26-activity.png": {
+      "sha256": "32900dcbd855fd67535fd1b47672f01209114dc116e4c5a4ce797e19329b4c16",
+      "bytes": 175770,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/27-appearance.png": {
+      "sha256": "456191a23ddc710a0ed58898b4ed3d9b3a1c4564c63dfbe4726f7122981bcab4",
+      "bytes": 176824,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/28-security.png": {
+      "sha256": "6c2c557bee56753cb308b21c47573e22d77a1e00d8f31f6bb47ce81bd7505a41",
+      "bytes": 163232,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/29-gestures.png": {
+      "sha256": "af608bc09a750e8fad96f02df155763fae1b302d53099509d18195f7c58c01c5",
+      "bytes": 172553,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/30-records.png": {
+      "sha256": "1173a314ddf084f2c2b7782e5f73f51f46c0ff8b5ed66d4e51dd5c040d852a98",
+      "bytes": 157446,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/32-payment-history.png": {
+      "sha256": "7beb8d820cd0c71e0c468c2fa327cbc54e946f514f620206df07d44f8ffa6c07",
+      "bytes": 174868,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/33-salary-breakdown.png": {
+      "sha256": "b67a3aa063d89a781b8cdeda22b1d8a70279bf55cde5981ef17ef51037651bb3",
+      "bytes": 177651,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/34-annual.png": {
+      "sha256": "2ae6f1d355de4296f2773d778c4c36ce66c4dfc4a1fddbb3ed6ba4f778e3be68",
+      "bytes": 181120,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/35-theme-panel.png": {
+      "sha256": "fa2b38e95faf89f35450e4fb81910de454a047fdb92612ac38df6580448744b7",
+      "bytes": 265613,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/36-forest-day.png": {
+      "sha256": "85fa55d3a83b2004ff1b04af1b9d84291501e08aea46bbe2e56906977d37e115",
+      "bytes": 167755,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/37-light-day.png": {
+      "sha256": "6b7ace3daa62d48cc6cb88427198069e2580bcf6e1a56b8ff4f448d13d84e84a",
+      "bytes": 149701,
+      "format": "PNG",
+      "width": 390,
+      "height": 744
+    },
+    "docs/rhythm-v18/38-small-day.png": {
+      "sha256": "4662ab99fb8de26b2ceaff63e686a148027d7fcc02b2034ec8412fde12bf5c7f",
+      "bytes": 132074,
+      "format": "PNG",
+      "width": 320,
+      "height": 620
+    },
+    "docs/rhythm-v18/39-small-workspace.png": {
+      "sha256": "a069d2cd904f0ee9f92b557921112c56e3587494480641146e6bb2c080daa640",
+      "bytes": 120612,
+      "format": "PNG",
+      "width": 320,
+      "height": 620
+    },
+    "docs/rhythm-v18/390-pin-locked-overlay.png": {
+      "sha256": "6bd3b995a19e0f5d758c20b5b5807761a5629685437151e3c93cc977e101f789",
+      "bytes": 108180,
+      "format": "PNG",
+      "width": 390,
+      "height": 844
+    },
+    "docs/rhythm-v18/390-pin-setup.png": {
+      "sha256": "790355d40a630402d6f2f1784bfe6f4fca73ffd019a2cd590ac721383488843e",
+      "bytes": 290383,
+      "format": "PNG",
+      "width": 390,
+      "height": 1380
+    },
+    "docs/rhythm-v18/overview.jpg": {
+      "sha256": "6d4fb9fe949d94a8f495e910b2d4bac8b646a788dd9ceef8bbe73d4cbe5fa6fc",
+      "bytes": 133550,
+      "format": "JPEG",
+      "width": 1018,
+      "height": 1130
+    },
+    "miniapp/assets/detail-action-art-c9ce0d8b8bb1.webp": {
+      "sha256": "c9ce0d8b8bb1a10fb16e78966fad64f20a2c5076d36da72653f50c66f143ad60",
+      "bytes": 15548,
+      "format": "WEBP",
+      "width": 812,
+      "height": 88
+    },
+    "miniapp/assets/detail-agenda-clean-ac629e56dd71.webp": {
+      "sha256": "ac629e56dd7117ecb9176581ec41d18a283143a578e72a7dade32a28aa33add3",
+      "bytes": 1470,
+      "format": "WEBP",
+      "width": 110,
+      "height": 112
+    },
+    "miniapp/assets/detail-agenda-glass-0717be50be94.webp": {
+      "sha256": "0717be50be9485bf5f1d8fcd0f9e35cef64c5b671766f3a72b84b73b596cd88b",
+      "bytes": 1798,
+      "format": "WEBP",
+      "width": 110,
+      "height": 112
+    },
+    "miniapp/assets/detail-bottom-foliage-cef2628a1a01.webp": {
+      "sha256": "cef2628a1a01126139556e442b38177d6b7e798b8d4ae547445d3d0e8dc5e0dd",
+      "bytes": 34376,
+      "format": "WEBP",
+      "width": 951,
+      "height": 397
+    },
+    "miniapp/assets/detail-card-art-578972745db1.webp": {
+      "sha256": "578972745db1b53c013a6506eb49e47b09dbd9ce2cddf396e1fdb5bcb0e81863",
+      "bytes": 60424,
+      "format": "WEBP",
+      "width": 873,
+      "height": 329
+    },
+    "miniapp/assets/detail-header-material-0a5a04b47f1c.webp": {
+      "sha256": "0a5a04b47f1cb633f2e6af09cc7db8025b542eedf3c7309351ebf3239c181915",
+      "bytes": 9860,
+      "format": "WEBP",
+      "width": 873,
+      "height": 105
+    },
+    "miniapp/assets/detail-moon-marker-dcf86d9a8b7d.webp": {
+      "sha256": "dcf86d9a8b7db0cac10d94b02e7f54c486d0480eb68b460c40e4fa40d216f486",
+      "bytes": 1352,
+      "format": "WEBP",
+      "width": 41,
+      "height": 42
+    },
+    "miniapp/assets/detail-nav-glass-043534e8f40c.webp": {
+      "sha256": "043534e8f40c7af82cba1dbacacd2f8853fbbfae7647f33d51f2cd15b545bc1f",
+      "bytes": 4096,
+      "format": "WEBP",
+      "width": 225,
+      "height": 115
+    },
+    "miniapp/assets/detail-next-plan-d9331b03af67.webp": {
+      "sha256": "d9331b03af679e9111e0a428c97927214c33538a32bc5d7facce18c4f0fd8758",
+      "bytes": 11764,
+      "format": "WEBP",
+      "width": 812,
+      "height": 139
+    },
+    "miniapp/assets/detail-top-foliage-033081874aaa.webp": {
+      "sha256": "033081874aaae962bb13fe9336a4eebc914d2bf23ecacb4401da6a3e6e13b8e4",
+      "bytes": 12026,
+      "format": "WEBP",
+      "width": 951,
+      "height": 226
+    },
+    "miniapp/assets/detail-wallpaper-fa506d0c4788.webp": {
+      "sha256": "fa506d0c4788a813c4e0a19c599ba5616a6670ab27784366089a827e61bbad12",
+      "bytes": 39354,
+      "format": "WEBP",
+      "width": 951,
+      "height": 1594
+    },
+    "miniapp/assets/detail-week-clean-6b3419269a09.webp": {
+      "sha256": "6b3419269a0954fad644162db673f744581e0725167c080db36a9b2adf5157a7",
+      "bytes": 1770,
+      "format": "WEBP",
+      "width": 110,
+      "height": 97
+    },
+    "miniapp/assets/detail-week-glass-7f2f3c3c3b3e.webp": {
+      "sha256": "7f2f3c3c3b3ec8244660b59951c2ed4c7a8b00fe2e040ac44c01141a1f5c43ff",
+      "bytes": 2154,
+      "format": "WEBP",
+      "width": 110,
+      "height": 97
+    },
+    "miniapp/assets/final-branch-foliage-5fe189279c88.webp": {
+      "sha256": "5fe189279c888e859f2cfe9a6997d70d41073a36336406475793001dc6cce0cf",
+      "bytes": 3236,
+      "format": "WEBP",
+      "width": 137,
+      "height": 112
+    },
+    "miniapp/assets/final-brand-wordmark-36c20742ee25.webp": {
+      "sha256": "36c20742ee2588b479888042eb79a8fa8aa6f88f6cfa81dbc1b52cf1d0afcd46",
+      "bytes": 26776,
+      "format": "WEBP",
+      "width": 627,
+      "height": 146
+    },
+    "miniapp/assets/final-icon-arrival-105d5246c824.webp": {
+      "sha256": "105d5246c824a3797b63ca7b25f467e7151a9a8e2297d2364045f46141627e34",
+      "bytes": 2430,
+      "format": "WEBP",
+      "width": 68,
+      "height": 56
+    },
+    "miniapp/assets/final-icon-calendar-186c65ead537.webp": {
+      "sha256": "186c65ead5370bf9a754ac09ca174898710110b12c6bb7a5b886a1b470a95bd6",
+      "bytes": 2502,
+      "format": "WEBP",
+      "width": 81,
+      "height": 56
+    },
+    "miniapp/assets/final-icon-clean-arrival-ec8922b3206d.webp": {
+      "sha256": "ec8922b3206d509c4c50bd96df613c6036f5d8d3314355f142e4c3c4cc28f073",
+      "bytes": 2062,
+      "format": "WEBP",
+      "width": 61,
+      "height": 51
+    },
+    "miniapp/assets/final-icon-clean-calendar-9c18bffbf639.webp": {
+      "sha256": "9c18bffbf6393e662f8e9b312fd3de1b49bff6f713f6d667e8c4372b51c6c28e",
+      "bytes": 2452,
+      "format": "WEBP",
+      "width": 69,
+      "height": 50
+    },
+    "miniapp/assets/final-icon-clean-date-b899e14bc006.webp": {
+      "sha256": "b899e14bc00603e5ecb410190fcff74c98aafa2c193c35dbd88d15605b9ef425",
+      "bytes": 1202,
+      "format": "WEBP",
+      "width": 41,
+      "height": 41
+    },
+    "miniapp/assets/final-icon-clean-money-128b58371b2d.webp": {
+      "sha256": "128b58371b2dafb9663cbd7d5316c0f68e39398140904866b6d23542226aded8",
+      "bytes": 2146,
+      "format": "WEBP",
+      "width": 69,
+      "height": 49
+    },
+    "miniapp/assets/final-icon-clean-next-7d9601c6d919.webp": {
+      "sha256": "7d9601c6d91969670ac6cca0ae41fc832cf49824364d8ef7d31c37ae4c4d06de",
+      "bytes": 950,
+      "format": "WEBP",
+      "width": 48,
+      "height": 49
+    },
+    "miniapp/assets/final-icon-clean-scroll-d954ce725ff0.webp": {
+      "sha256": "d954ce725ff0294f0d99c9133ac6be29e14d41e42d9268e8458fb82f120d1b30",
+      "bytes": 2156,
+      "format": "WEBP",
+      "width": 64,
+      "height": 53
+    },
+    "miniapp/assets/final-icon-clean-settings-0263a5cc0d29.webp": {
+      "sha256": "0263a5cc0d298948aee1857b7db0e826f34e70d52193bd55e00a04c6e7353510",
+      "bytes": 2182,
+      "format": "WEBP",
+      "width": 68,
+      "height": 47
+    },
+    "miniapp/assets/final-icon-clean-spark-4d2571ee8039.webp": {
+      "sha256": "4d2571ee8039b7b234b08b2723de7772a07f48a6f4bbe870d1afb9f30aea5d01",
+      "bytes": 1146,
+      "format": "WEBP",
+      "width": 41,
+      "height": 41
+    },
+    "miniapp/assets/final-icon-clean-torii-49c6dc6cc756.webp": {
+      "sha256": "49c6dc6cc756d9e2a5ce9c483ab57ac353a046ea3afffe0c24707c46eeee19fd",
+      "bytes": 1176,
+      "format": "WEBP",
+      "width": 59,
+      "height": 36
+    },
+    "miniapp/assets/final-icon-clean-wallet-9deefd4d44e9.webp": {
+      "sha256": "9deefd4d44e9d8be0961d4ace5f679347227fee755c00e565ac9a4954404a0b5",
+      "bytes": 2604,
+      "format": "WEBP",
+      "width": 71,
+      "height": 53
+    },
+    "miniapp/assets/final-icon-date-380b399902de.webp": {
+      "sha256": "380b399902de296266d7d25a00a51a38e11c4be7a13ad5fb0b42a21d4b90f5c3",
+      "bytes": 1478,
+      "format": "WEBP",
+      "width": 51,
+      "height": 42
+    },
+    "miniapp/assets/final-icon-money-103d3bba69f4.webp": {
+      "sha256": "103d3bba69f4fac0f6b8137eb2db173a5ba6873654fbd63a76f311f562ff8cc1",
+      "bytes": 2270,
+      "format": "WEBP",
+      "width": 83,
+      "height": 56
+    },
+    "miniapp/assets/final-icon-next-1db95a1a9b21.webp": {
+      "sha256": "1db95a1a9b217d733ec6b8fb829bf77e7b430b68e4d48317ee3a7bad40f3cc12",
+      "bytes": 2532,
+      "format": "WEBP",
+      "width": 58,
+      "height": 61
+    },
+    "miniapp/assets/final-icon-scroll-e25e518dc16a.webp": {
+      "sha256": "e25e518dc16a692d18099eb236672e51c14ab414cd1f59a1c5941542c65f36d4",
+      "bytes": 2970,
+      "format": "WEBP",
+      "width": 70,
+      "height": 61
+    },
+    "miniapp/assets/final-icon-settings-130aa9c0ce20.webp": {
+      "sha256": "130aa9c0ce2026292f770982c35070e7520ad2177532cae892aece39ae3a8ead",
+      "bytes": 2318,
+      "format": "WEBP",
+      "width": 83,
+      "height": 56
+    },
+    "miniapp/assets/final-icon-spark-14372dd591c4.webp": {
+      "sha256": "14372dd591c4b1a820b69674b378f22b66fc7ad9da97e56e898c2b0eb93e8eea",
+      "bytes": 1670,
+      "format": "WEBP",
+      "width": 51,
+      "height": 48
+    },
+    "miniapp/assets/final-icon-torii-3a0c8bae5009.webp": {
+      "sha256": "3a0c8bae50094581ce5f505a14bc4601c327db19169c6811ec660c0726d660a5",
+      "bytes": 2276,
+      "format": "WEBP",
+      "width": 66,
+      "height": 56
+    },
+    "miniapp/assets/final-icon-wallet-bc1a7e6d19a4.webp": {
+      "sha256": "bc1a7e6d19a4a6a4cb16ce9f251fdabcd91cfc424e6e9dc31ba936cf4d38fec2",
+      "bytes": 2860,
+      "format": "WEBP",
+      "width": 81,
+      "height": 61
+    },
+    "miniapp/assets/final-quick-glass-011e47bcbe9a.webp": {
+      "sha256": "011e47bcbe9a8261ac7bc7ae6f2b626182f106e8f914330c4a67eb737e68a8c6",
+      "bytes": 3436,
+      "format": "WEBP",
+      "width": 429,
+      "height": 83
+    },
+    "miniapp/assets/final-signature-28e37af697be.webp": {
+      "sha256": "28e37af697be0dbb5290ed31b731a713c3adad6cabd5c80cd8486e8a43f4348b",
+      "bytes": 3526,
+      "format": "WEBP",
+      "width": 510,
+      "height": 32
+    },
+    "miniapp/assets/final-week-panel-4668083e1a59.webp": {
+      "sha256": "4668083e1a5975afaecfe65c0b9456b7fefed9405e023c250db3670601ff35a6",
+      "bytes": 6740,
+      "format": "WEBP",
+      "width": 873,
+      "height": 109
+    },
+    "miniapp/assets/mn-mask-cd9b0841aad2.webp": {
+      "sha256": "cd9b0841aad2e8f4c11895d77c07145911a764490f7a04adb89b265cdeda37eb",
+      "bytes": 11726,
+      "format": "WEBP",
+      "width": 148,
+      "height": 154
+    },
+    "miniapp/assets/mn-river-699ab20c6a49.webp": {
+      "sha256": "699ab20c6a49571619bab2c37afe67db586bca2ed5141eea155e90c32ef3064e",
+      "bytes": 11462,
+      "format": "WEBP",
+      "width": 400,
+      "height": 122
+    },
+    "miniapp/assets/mn-river-c4730ee31b4b.webp": {
+      "sha256": "c4730ee31b4b9583b894a1b5632545e8d28dce83bbe1952f170fb831f875bf58",
+      "bytes": 54558,
+      "format": "WEBP",
+      "width": 941,
+      "height": 274
+    },
+    "miniapp/assets/mn-shrine-2181758be10a.webp": {
+      "sha256": "2181758be10aab90a8cf0e6eabf3aa7f566a5362f1adcb99dba52328d3a771b2",
+      "bytes": 44052,
+      "format": "WEBP",
+      "width": 642,
+      "height": 325
+    },
+    "miniapp/assets/mn-spirit-707f11311228.webp": {
+      "sha256": "707f1131122850fe5a655f5bcac1cda597df322e9af02a87cb71ee538702208e",
+      "bytes": 92656,
+      "format": "WEBP",
+      "width": 642,
+      "height": 600
+    },
+    "miniapp/assets/ref-action-left-e3e01bf0ce36.webp": {
+      "sha256": "e3e01bf0ce36bfd6ef0399a082841c9bc937bc60809339050b35908dd757a4d8",
+      "bytes": 4396,
+      "format": "WEBP",
+      "width": 241,
+      "height": 78
+    },
+    "miniapp/assets/ref-action-right-76221cbe8da8.webp": {
+      "sha256": "76221cbe8da8b280859b70f18b6f52aacd185ea35990fce785420d9b534b43d8",
+      "bytes": 4238,
+      "format": "WEBP",
+      "width": 226,
+      "height": 78
+    },
+    "miniapp/assets/ref-brand-b7e588e9c9fa.webp": {
+      "sha256": "b7e588e9c9fac3059a5ef3a9c90adaff2292e71ed7ce50bee6673c1b41315eb3",
+      "bytes": 7660,
+      "format": "WEBP",
+      "width": 209,
+      "height": 141
+    },
+    "miniapp/assets/ref-card-leaves-8c02807fd239.webp": {
+      "sha256": "8c02807fd2393eb98dd5dfa703bdc60ca44481261ca9313ae104fa18871b58fc",
+      "bytes": 3758,
+      "format": "WEBP",
+      "width": 66,
+      "height": 248
+    },
+    "miniapp/assets/ref-divider-card-0a104d5eabf4.webp": {
+      "sha256": "0a104d5eabf4e41b50c9b986483dcbd7c8f31ad4e80b53e70e1fab674d161b5d",
+      "bytes": 2486,
+      "format": "WEBP",
+      "width": 359,
+      "height": 42
+    },
+    "miniapp/assets/ref-divider-card-clean-42aca0cc6bfb.webp": {
+      "sha256": "42aca0cc6bfba5bd7d9493fac7bafb96472f57b38bb3d381b3b3d554543a987a",
+      "bytes": 888,
+      "format": "WEBP",
+      "width": 359,
+      "height": 42
+    },
+    "miniapp/assets/ref-divider-top-clean-36c90fb2ea70.webp": {
+      "sha256": "36c90fb2ea703ec0738e9f96ea9e6101e68d54a3f079ed26ee76582b77fe5abd",
+      "bytes": 1486,
+      "format": "WEBP",
+      "width": 578,
+      "height": 63
+    },
+    "miniapp/assets/ref-divider-top-e0f18378d86e.webp": {
+      "sha256": "e0f18378d86eeec8ec4e889c3e250404951cccfa1fdbe98c7d15ca08d87d6206",
+      "bytes": 4844,
+      "format": "WEBP",
+      "width": 578,
+      "height": 63
+    },
+    "miniapp/assets/ref-header-edd4f95c6f54.webp": {
+      "sha256": "edd4f95c6f545fd92a87c6a909722b5818d0b8a71825f1de80703c9dedae1502",
+      "bytes": 4280,
+      "format": "WEBP",
+      "width": 241,
+      "height": 95
+    },
+    "miniapp/assets/ref-moon-01e4517fa1f0.webp": {
+      "sha256": "01e4517fa1f05f65d03147cbaf03f103af7aeb99bbf047d0cd9dc5207b4779ee",
+      "bytes": 2300,
+      "format": "WEBP",
+      "width": 73,
+      "height": 71
+    },
+    "miniapp/assets/ref-shrine-8a3b91b4c271.webp": {
+      "sha256": "8a3b91b4c271dd69b14df75a8e88cdcbdfeb3bdf260c96ef1d4d0cf9cfc06dc1",
+      "bytes": 5916,
+      "format": "WEBP",
+      "width": 296,
+      "height": 122
+    },
+    "miniapp/assets/ref-spirit-d072a964e518.webp": {
+      "sha256": "d072a964e51808ce749c9984c33747adb036499532f317332753bcfd307db93b",
+      "bytes": 39542,
+      "format": "WEBP",
+      "width": 410,
+      "height": 329
+    },
+    "miniapp/assets/ref-spirit-wide-c26a506172f8.webp": {
+      "sha256": "c26a506172f8b5fbc2e74a0b8991e4ed5a3dc8462282a108bb5f94e409fd4c8e",
+      "bytes": 46392,
+      "format": "WEBP",
+      "width": 490,
+      "height": 332
+    },
+    "miniapp/assets/ref-wall-bottom-44c55fe49843.webp": {
+      "sha256": "44c55fe49843a0832793022545e571889952e0d99a526df4ab755918111a440d",
+      "bytes": 20822,
+      "format": "WEBP",
+      "width": 951,
+      "height": 339
+    },
+    "miniapp/assets/ref-wall-top-6cccca7b45bf.webp": {
+      "sha256": "6cccca7b45bfd3575648d285c3f4ac4999fc75d326e2383221afb16765d6cf4d",
+      "bytes": 8242,
+      "format": "WEBP",
+      "width": 951,
+      "height": 183
+    },
+    "miniapp/assets/ref-wall-top-soft-0ef66f7ee949.webp": {
+      "sha256": "0ef66f7ee94979b42f4c0c4d584b2b7cc0975a00047753bcd3ecd2e0fba3130c",
+      "bytes": 8202,
+      "format": "WEBP",
+      "width": 951,
+      "height": 183
+    },
+    "miniapp/assets/ref-wallpaper-6e7581a48331.webp": {
+      "sha256": "6e7581a4833104109ced065243ee672d60b7d808f6fab700ade16b4a1d102434",
+      "bytes": 30668,
+      "format": "WEBP",
+      "width": 951,
+      "height": 1595
+    },
+    "miniapp/assets/ref-week-moon-185b91eb554e.webp": {
+      "sha256": "185b91eb554ed0c5712414facfe70caf3435d385d1746e56854093f2b2059ff7",
+      "bytes": 860,
+      "format": "WEBP",
+      "width": 41,
+      "height": 39
+    },
+    "miniapp/assets/rhythm-art-dusk-68469b73cb00.webp": {
+      "sha256": "68469b73cb00a13427064a2b47f9a3be9ddb80b93fa1558da202b1cfbaea1dab",
+      "bytes": 114672,
+      "format": "WEBP",
+      "width": 1536,
+      "height": 1024
+    },
+    "miniapp/assets/rhythm-art-forest-65ba18066661.webp": {
+      "sha256": "65ba180666613645877333a07c8296bda1ce1f1e21b73e6c8d6102c99e0c1fed",
+      "bytes": 280084,
+      "format": "WEBP",
+      "width": 1536,
+      "height": 1024
+    },
+    "miniapp/assets/rhythm-art-night-c74b4655db7b.webp": {
+      "sha256": "c74b4655db7b0e9ae3328234b958b56e34e0139ab37c9e51ddef6d69d9b1b0b4",
+      "bytes": 105738,
+      "format": "WEBP",
+      "width": 1536,
+      "height": 1024
+    },
+    "miniapp/assets/v12-calendar-8fb86563ed55.webp": {
+      "sha256": "8fb86563ed55944d0f6bd6872020b5ba9e50c565142fe026d6c2a099b5abd0c8",
+      "bytes": 38564,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-day-fact-77f0d3791fdc.webp": {
+      "sha256": "77f0d3791fdc07884662c049f62f40fc30a24ea01cfaa0ee612e381700f83778",
+      "bytes": 36658,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-day-future-2bc90bd3a4df.webp": {
+      "sha256": "2bc90bd3a4dfdbe002404020faf5e0489e3899aba088fbf786bb6d883a81d037",
+      "bytes": 56380,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-day-night-e6982979a728.webp": {
+      "sha256": "e6982979a7286ae1753b3a857b606a112ac15b82e6f4041e1daa2ed4b7fdb134",
+      "bytes": 30670,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-day-off-4bdcfdb8180a.webp": {
+      "sha256": "4bdcfdb8180ab9d6ae61ed8324b581d077e4b47ea25344a2b31ad64eb7859beb",
+      "bytes": 47788,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-day-past-d5e7512b43b8.webp": {
+      "sha256": "d5e7512b43b822baf1e241107ee9e483d82cfded1457e08a145b51c6b51415a4",
+      "bytes": 32718,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-day-work-60bea7012c52.webp": {
+      "sha256": "60bea7012c52e9bd3ce2dd8eac913eb4d0b889caa61b4fbde5f28a31823df7a3",
+      "bytes": 37836,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-empty-9d7d7e4417cd.webp": {
+      "sha256": "9d7d7e4417cd2c44721f67bcd4d86b47d8eac5572deaca8998c46e2c930f7584",
+      "bytes": 47648,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-modal-8fc4b547d32e.webp": {
+      "sha256": "8fc4b547d32ec9a77bfda75b3e14a73f685214c8d8372bbb4b6b88160b2e91fb",
+      "bytes": 36786,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-money-412c707276be.webp": {
+      "sha256": "412c707276bea83475f399b9f68b4e8c7910ae6f4513a92940991eddeaa0e663",
+      "bytes": 49466,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-settings-02e6bb5b8760.webp": {
+      "sha256": "02e6bb5b8760b116d42d60537346272980579f71a0c2ffff6729c6ef298b2b54",
+      "bytes": 35314,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-workspace-money-c35e54f5f51d.webp": {
+      "sha256": "c35e54f5f51d29601f23d94c137a12a0a5374637feeb202309705ec115fd339c",
+      "bytes": 34690,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-workspace-plan-2067f7609e3b.webp": {
+      "sha256": "2067f7609e3b0c01660d7ec2013fbba3de14ad01c0871a68c41009be55110aef",
+      "bytes": 55318,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-workspace-reports-d640b72d4a45.webp": {
+      "sha256": "d640b72d4a458c665706f553f551daca160c11755b7cc897930ca763a6149f98",
+      "bytes": 34142,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v12-workspace-settings-2dc8aed6188f.webp": {
+      "sha256": "2dc8aed6188f4ed81ceac58299385416a2b9253ae796e1e26d211622cbeb0699",
+      "bytes": 35442,
+      "format": "WEBP",
+      "width": 1100,
+      "height": 590
+    },
+    "miniapp/assets/v15-river-330f856052cc.webp": {
+      "sha256": "330f856052cc6ef9c1d419129caa0d41478adcdeb3a38c97bc6978de935bd786",
+      "bytes": 3796,
+      "format": "WEBP",
+      "width": 200,
+      "height": 61
+    },
+    "miniapp/assets/v15-spirit-31bee73fb99a.webp": {
+      "sha256": "31bee73fb99a5605e084a3f1040aee2a02df44a733429a65c0248ad9f5bde8a5",
+      "bytes": 11804,
+      "format": "WEBP",
+      "width": 200,
+      "height": 190
+    }
+  }
+}

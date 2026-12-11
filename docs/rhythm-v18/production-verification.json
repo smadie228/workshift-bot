@@ -1,0 +1,14 @@
+{
+  "release": "rhythm-20261211-v18",
+  "status": "deployed",
+  "published_utc": "2026-12-11T12:36:13.316634+00:00",
+  "installed_files": 3,
+  "local_routes": 86,
+  "https_routes": 86,
+  "database_direct_writes": 0,
+  "services_active": 3,
+  "restarted_services": [],
+  "rollback_available": true,
+  "native_telegram_v18_verified": false,
+  "ui_commit": "9d3233b87ae363bfc6ffded0a0312f5999c3b6bf"
+}
