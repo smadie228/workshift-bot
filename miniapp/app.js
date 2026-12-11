@@ -2815,6 +2815,7 @@
     text("mn-schedule-list-title",mnScheduleMode==="week"?"Ближайшие 7 дней":"Ближайшие смены");
     [...track.children].forEach((el,i)=>{
       el.dataset.selected=String(i===mnScheduleIndex);
+      el.dataset.neighbor=i<mnScheduleIndex?"before":i>mnScheduleIndex?"after":"center";
       el.tabIndex=i===mnScheduleIndex?0:-1;
       if(i===mnScheduleIndex)el.setAttribute("aria-current","true");else el.removeAttribute("aria-current");
     });
@@ -2861,13 +2862,17 @@
       const head=append(card,"span","mn-schedule-card-head");
       const date=append(head,"span","mn-schedule-card-date");
       append(date,"strong","",day.day===agenda.today?"Сегодня":scheduleDateText(day.day,{weekday:"long"}));
-      append(date,"small","",scheduleDateText(day.day,{day:"numeric",month:"long"}));
+      append(date,"small","",scheduleDateText(day.day,{weekday:"short",day:"numeric",month:"long"}));
+      const side=append(card,"span","mn-schedule-side-date");side.setAttribute("aria-hidden","true");
+      append(side,"span","",scheduleDateText(day.day,{weekday:"short"}));
+      append(side,"strong","",String(Number(day.day.slice(8))));scheduleGlyph(side,v.kind);
       const tag=append(head,"span","mn-schedule-card-type");scheduleGlyph(tag,v.kind);if(v.time)append(tag,"span","",v.title);else tag.setAttribute("aria-label",v.title);
       const bottom=append(card,"span","mn-schedule-card-bottom");
       append(bottom,"strong","mn-schedule-card-time",v.time||v.title);
       append(bottom,"small","mn-schedule-card-note",v.note);
       const badge=append(bottom,"span","mn-schedule-card-status");
-      append(badge,"span","",v.time?"В плане · открыть день":"Открыть день");append(badge,"span","mn-schedule-status-arrow","›");
+      if(v.time){const check=append(badge,"span","mn-schedule-plan-check");check.setAttribute("aria-hidden","true");check.innerHTML='<svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><path d="m5 12 4 4L19 6"/></svg>';}
+      append(badge,"span","",v.time?"В плане":"Открыть день");if(!v.time)append(badge,"span","mn-schedule-status-arrow","›");
       card.onclick=()=>i!==mnScheduleIndex?moveScheduleVisual(i,true):openCalendarDay(day.day);
       const dot=append(dots,"button","mn-schedule-dot");dot.type="button";
       dot.setAttribute("aria-label",dateLabel(day.day));dot.onclick=()=>moveScheduleVisual(i,true);
@@ -2879,7 +2884,9 @@
       scheduleGlyph(row,v.kind);
       const copy=append(row,"span","mn-schedule-row-copy");
       append(copy,"strong","",v.title);
-      append(copy,"small","",v.time?v.time+(day.next_day?" · +1 день":""):v.note);
+      const detail=append(copy,"small","mn-schedule-row-detail");
+      if(v.time){const clock=append(detail,"span","mn-schedule-row-clock");clock.setAttribute("aria-hidden","true");clock.innerHTML='<svg viewBox="0 0 24 24" class="ui-icon" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>';}
+      append(detail,"span","",v.time?v.time+(day.next_day?" · +1 день":""):v.note);
       append(row,"span","arrow","›");row.setAttribute("aria-label",dateLabel(day.day)+", "+v.title+(v.time?", "+v.time:""));
       row.onclick=()=>openCalendarDay(day.day);
     });

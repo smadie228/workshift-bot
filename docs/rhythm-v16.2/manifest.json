@@ -1,0 +1,217 @@
+{
+  "release": "rhythm-20261211-v16.2-reference",
+  "status": "local-acceptance-passed",
+  "base": "V16.1",
+  "productionBase": "V16",
+  "checks": 673,
+  "files": {
+    "app.css": "1f3750d388b49e339919529a5f33474c5190ced370c867e1a9e686b371462cbb",
+    "app.js": "d92880db9353a10ad3b9505e2124bf157df61c5802d2099adb3eeaded3c0682b",
+    "index.html": "9b599084860735de36ecd5b02952187ff5723d73956d2f7b59bc39d8054e4466"
+  },
+  "reports": {
+    "sheet-qa/report.json": {
+      "status": "passed",
+      "checks": 39,
+      "sha256": "4cb1b8ceb9717d23f126cf6bec7412af91bda8d53855cafe722c798bd970c3ff"
+    },
+    "qa/report.json": {
+      "status": "passed",
+      "checks": 24,
+      "sha256": "c0b7187ff8cf79b3040dc7a26061bc1a1d10599ca870613d6dbdbb0a7e2acfba"
+    },
+    "regression-v14/report.json": {
+      "status": "passed",
+      "checks": 38,
+      "sha256": "a71968356463af9f7c50f5abf9d652dcc60adeb54894886eabbeecf95e3c73d8"
+    },
+    "security-release/report.json": {
+      "status": "passed",
+      "checks": 157,
+      "sha256": "f6aba90c59b9c785384706fb6d0da977dc480b08b0cef4381af3ceec505f0e8a"
+    },
+    "dashboard-qa/report.json": {
+      "status": "passed",
+      "checks": 27,
+      "sha256": "9d4f4d3438e5a319b9058abee320b65e250a66036fcbd4919e8ae17141cc0de2"
+    },
+    "host-bridge-report.json": {
+      "status": "passed",
+      "checks": 17,
+      "sha256": "2ed980231b800a86856a3ef40404d3d5611fcfe2e379053127814069a51f17d5"
+    },
+    "gesture-recovery-report.json": {
+      "status": "passed",
+      "checks": 12,
+      "sha256": "22639a28e1bdc65e3b37c2df08ba13a653f7cc190a1c4b49a34fdb8e9ec8b5a6"
+    },
+    "acceptance/report.json": {
+      "status": "passed",
+      "checks": 36,
+      "sha256": "a3c0f2cc477a98243903035882ce9c4db7ac087a3e032cc58a1acaace1b48d6e"
+    },
+    "design-release/report.json": {
+      "status": "passed",
+      "checks": 264,
+      "sha256": "e3f305881d942ffd4cc729135b8138f8e07d4167f355e99218f3c491ef79d246"
+    },
+    "schedule-visual-qa/report.json": {
+      "status": "passed",
+      "checks": 46,
+      "sha256": "d528977b29367208a5c7ae8d641b3d5042958e67335df213a7803f887adab291"
+    },
+    "polish-qa/report.json": {
+      "status": "passed",
+      "checks": 13,
+      "sha256": "058ec5db3139f88356334210c7d70ff5215c090a92513b04edf926a6868e431b"
+    }
+  },
+  "productionChanged": false,
+  "nativeTelegramVerified": false,
+  "serverLogicChanged": false,
+  "productionDataUsed": false,
+  "unchangedHomeMarkup": true,
+  "priorCssPreserved": true,
+  "unchangedJsOutsideSchedule": true,
+  "referenceArt": {
+    "schedule-ref-header.webp": {
+      "sha256": "51fa08ca9ef5829a71129e2e9200b636a58d54478db4cd0d3ff60b1c17837819",
+      "bytes": 10176
+    },
+    "schedule-ref-night.webp": {
+      "sha256": "49ffcdee55a2ba160b54d58f3ad036161bce3a603e9d94a7cf6f9afe8d74038d",
+      "bytes": 16276
+    },
+    "schedule-ref-river.webp": {
+      "sha256": "1a4b4225be777714181cf1f0dbc0f02c00d9c2f210bd52a04be56f43c268f08f",
+      "bytes": 16316
+    },
+    "schedule-ref-maple.webp": {
+      "sha256": "0a80d187c202e39d0deb2e4b7194212b7a8a88b25278b3631a49e6b0c02ce342",
+      "bytes": 2318
+    },
+    "schedule-ref-rest.webp": {
+      "sha256": "fbec625e86d3883318b23e79d5a9b36d14d35709d969dd4d994dd93f20fb9b15",
+      "bytes": 1506
+    }
+  },
+  "metrics": {
+    "02-day": {
+      "viewport": {
+        "before": [
+          390,
+          844
+        ],
+        "after": [
+          390,
+          844
+        ]
+      },
+      "header": {
+        "before": {
+          "x": 1,
+          "y": 0,
+          "w": 388,
+          "h": 94
+        },
+        "after": {
+          "x": 1,
+          "y": 1,
+          "w": 388,
+          "h": 111
+        }
+      },
+      "card": {
+        "before": {
+          "x": 53,
+          "y": 159,
+          "w": 285,
+          "h": 216
+        },
+        "after": {
+          "x": 64,
+          "y": 177,
+          "w": 261,
+          "h": 207
+        }
+      },
+      "landscape": {
+        "before": {
+          "x": 1,
+          "y": 740,
+          "w": 388,
+          "h": 49
+        },
+        "after": {
+          "x": 1,
+          "y": 677,
+          "w": 388,
+          "h": 153
+        }
+      },
+      "visibleRows": {
+        "before": 3,
+        "after": 3
+      }
+    },
+    "08-small": {
+      "viewport": {
+        "before": [
+          320,
+          620
+        ],
+        "after": [
+          320,
+          620
+        ]
+      },
+      "header": {
+        "before": {
+          "x": 1,
+          "y": 0,
+          "w": 318,
+          "h": 90
+        },
+        "after": {
+          "x": 1,
+          "y": 1,
+          "w": 318,
+          "h": 101
+        }
+      },
+      "card": {
+        "before": {
+          "x": 38,
+          "y": 149,
+          "w": 243,
+          "h": 175
+        },
+        "after": {
+          "x": 45,
+          "y": 161,
+          "w": 230,
+          "h": 166
+        }
+      },
+      "landscape": {
+        "before": {
+          "x": 1,
+          "y": 537,
+          "w": 318,
+          "h": 28
+        },
+        "after": {
+          "x": 1,
+          "y": 526,
+          "w": 318,
+          "h": 65
+        }
+      },
+      "visibleRows": {
+        "before": 1,
+        "after": 1
+      }
+    }
+  },
+  "sourceReference": "User-provided image(20261211-084717).webp; prior approved schedule design"
+}
