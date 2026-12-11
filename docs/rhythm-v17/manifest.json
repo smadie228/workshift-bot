@@ -1,0 +1,91 @@
+{
+  "release": "rhythm-20261211-v17-calendar",
+  "status": "local-acceptance-passed",
+  "base": "V16.4",
+  "productionBase": "V16.4",
+  "checks": 747,
+  "files": {
+    "app.js": "54645c1fdd2975f5ef614984d4ee4d8b117a85bb104b87907ee6730a8c71ba3d",
+    "app.css": "082125fbd06d7abc262416329f9d836805df370de8bce2d69e6af03f84f0b20d",
+    "index.html": "04bf82e467ea190ac797f48534b2e26e50146855e1a93f01d33ef2ca99a2342a"
+  },
+  "reports": {
+    "sheet-qa/report.json": {
+      "status": "passed",
+      "checks": 39,
+      "sha256": "4cb1b8ceb9717d23f126cf6bec7412af91bda8d53855cafe722c798bd970c3ff"
+    },
+    "qa/report.json": {
+      "status": "passed",
+      "checks": 24,
+      "sha256": "c0b7187ff8cf79b3040dc7a26061bc1a1d10599ca870613d6dbdbb0a7e2acfba"
+    },
+    "regression-v14/report.json": {
+      "status": "passed",
+      "checks": 38,
+      "sha256": "421a1a065ea58f2dd88cebab23fa6b904c2e1f7b5c1a5cad2fdc8b772b5655d9"
+    },
+    "security-release/report.json": {
+      "status": "passed",
+      "checks": 157,
+      "sha256": "19da734dd170989e3b207ee513629091696d00280708c82f32cc11fbf9089700"
+    },
+    "dashboard-qa/report.json": {
+      "status": "passed",
+      "checks": 28,
+      "sha256": "561d68bdaa499ecbce333a87d91197d61254174c17915e53c1a0ee23ae4eb3c2"
+    },
+    "host-bridge-report.json": {
+      "status": "passed",
+      "checks": 17,
+      "sha256": "2ed980231b800a86856a3ef40404d3d5611fcfe2e379053127814069a51f17d5"
+    },
+    "gesture-recovery-report.json": {
+      "status": "passed",
+      "checks": 12,
+      "sha256": "df3a358195f28e1735f8c52ce0a1e74545abb9686201e625f1c077143d4b5b36"
+    },
+    "acceptance/report.json": {
+      "status": "passed",
+      "checks": 36,
+      "sha256": "a3c0f2cc477a98243903035882ce9c4db7ac087a3e032cc58a1acaace1b48d6e"
+    },
+    "design-release/report.json": {
+      "status": "passed",
+      "checks": 264,
+      "sha256": "e3f305881d942ffd4cc729135b8138f8e07d4167f355e99218f3c491ef79d246"
+    },
+    "schedule-visual-qa/report.json": {
+      "status": "passed",
+      "checks": 46,
+      "sha256": "c605ed1d2da1d74293379f60902c5a6c61caa3d426909a9ed9dadeb467cdf451"
+    },
+    "polish-qa/report.json": {
+      "status": "passed",
+      "checks": 13,
+      "sha256": "a2015a7e9f7eedbaafb3b89ec93408cbe523b901f3d75cda823d129dc41731c4"
+    },
+    "history-qa/report.json": {
+      "status": "passed",
+      "checks": 20,
+      "sha256": "7eea3011ba53514389c1dc9611096da69a00d3637106db0695ed9007149b3fce"
+    },
+    "home-history-qa/report.json": {
+      "status": "passed",
+      "checks": 17,
+      "sha256": "15b076136a6d1e44d82288c25ac9bbc0fc966bd16725670b76ff36197b9249db"
+    },
+    "calendar-qa/report.json": {
+      "status": "passed",
+      "checks": 36,
+      "sha256": "016484278119e5f07a22df75deed0d317126bdcf2e42472c9e4330a8cce3c37e"
+    }
+  },
+  "productionChanged": false,
+  "nativeTelegramVerified": false,
+  "serverLogicChanged": false,
+  "productionDataUsed": false,
+  "unchangedOutsideCalendar": true,
+  "priorCssPreserved": true,
+  "changeScope": "Calendar month and list visual restyling; preserve all actions and data; responsive text reflow"
+}

@@ -972,15 +972,40 @@
       if(current())notify("Не удалось подготовить файл календаря. Попробуй ещё раз.","error");
     }finally{calendarExportBusy=false;syncBulkControls();}
   }
+
+  function calendarVisualKind(row){
+    if(row.open)return "active";
+    if(row.status==="missing"||row.comparison==="difference")return "review";
+    if(row.actual_off)return "rest";
+    if(row.records.length)return "fact";
+    if(row.plan?.status==="off")return "rest";
+    if(row.plan?.status==="shift")return row.plan.start&&row.plan.end&&row.plan.end<=row.plan.start?"night":"day";
+    return "empty";
+  }
+  function calendarVisualGlyph(parent,kind){
+    const paths={
+      fact:'<path d="m5 12 4 4 10-10"/>',
+      night:'<path d="M20 15.4A9.3 9.3 0 0 1 8.6 3.8 9.4 9.4 0 1 0 20 15.4Z"/>',
+      day:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
+      rest:'<path d="M6 12h12"/>',
+      active:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+      review:'<circle cx="12" cy="12" r="9"/><path d="M12 6v7m0 3v1"/>',
+      empty:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16"/>'
+    };
+    parent.innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+(paths[kind]||paths.empty)+'</svg>';
+  }
   function paintCalendarSelection(){
     const button=byId("calendar-open-selected");if(!button)return;
     const rows=dayRows(),row=rows.find(item=>item.day===selectedDay)||rows.find(item=>item.day===moscowDay())||rows[0];
     const panel=byId("calendar-selection");if(panel)panel.hidden=!row||Boolean(bulkDraft);
     if(!row)return;
     button.dataset.day=row.day;button.disabled=loading||commandBusy||Boolean(pendingRequest)||sessionLocked;
-    text("calendar-selected-date",fullDayLabel(row.day));
+    button.dataset.calendarKind=calendarVisualKind(row);
+    const icon=byId("mn-calendar-selected-icon");if(icon)calendarVisualGlyph(icon,button.dataset.calendarKind);
+    text("calendar-selected-date",new Intl.DateTimeFormat("ru-RU",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long"}).format(new Date(row.day+"T12:00:00Z")));
     const status=row.open?"Смена идёт":row.actual_off?"Фактически выходной":row.records.length?readPaidHours(row.hours)===null?"Время ещё не рассчитано":formatHours(row.hours)+" отработано":row.plan?.status==="off"?"Выходной по плану":row.plan?.status==="shift"?(row.plan.start||"—")+"–"+(row.plan.end||"—")+(row.plan.end<row.plan.start?" · следующий день":""):"План не задан";
-    text("calendar-selected-status",status);button.setAttribute("aria-label","Открыть "+fullDayLabel(row.day)+". "+status);
+    const detail=row.status==="missing"?"Нет отметки · план "+(row.plan?.start||"—")+"–"+(row.plan?.end||"—"):status;
+    text("calendar-selected-status",detail);button.setAttribute("aria-label","Открыть "+fullDayLabel(row.day)+". "+detail);
   }
   function paintCalendar(){
     paintBulk();
@@ -995,7 +1020,9 @@
     const grid=byId("calendar-grid"),focused=grid.contains(document.activeElement)?document.activeElement.dataset.day:null;grid.replaceChildren();
     const offset=(new Date(Date.UTC(y,m-1,1)).getUTCDay()+6)%7;
     for(let i=0;i<offset;i++)append(grid,"span","empty","").setAttribute("aria-hidden","true");
-    for(const row of dayRows()){
+    const calendarRows=dayRows();
+    const reviewKey=query(".mn-calendar-review-key");if(reviewKey)reviewKey.hidden=!calendarRows.some(row=>calendarVisualKind(row)==="review");
+    for(const row of calendarRows){
       const day=Number(row.day.slice(8)),plan=row.plan;
       const el=append(grid,"button",[
         row.actual_off?"actual-off":row.records.length?"worked":plan?.status==="shift"?"planned":plan?.status==="off"?"off":"",
@@ -1008,6 +1035,9 @@
       else if(row.records.length&&!row.open)dayValue.title="Оплачиваемое время ещё не рассчитано";
       else if(plan?.status==="shift"&&!row.open)dayValue.title="Начало смены по плану: "+(plan.start||"не указано");
       if(row.records.length&&plan)append(el,"small","day-plan-label",plan.status==="off"?"план: вых.":"план: раб.");
+      el.dataset.calendarKind=calendarVisualKind(row);
+      const mark=append(el,"span","mn-calendar-day-mark");mark.setAttribute("aria-hidden","true");
+      if(el.dataset.calendarKind!=="empty")calendarVisualGlyph(mark,el.dataset.calendarKind);
       el.setAttribute("aria-pressed",String(row.day===selectedDay));
       el.setAttribute("aria-label",day+" "+MONTHS[m-1]+" · "+row.status_label+(plan?" · план: "+(plan.status==="off"?"выходной":(plan.start||"рабочий")):" · план не задан"));
       el.dataset.day=row.day;
@@ -2714,7 +2744,7 @@
     if(byId("table-summary").textContent!==summary)text("table-summary",summary);
     const body=byId("ledger-body");body.replaceChildren();byId("table-empty").hidden=rows.length!==0;
     for(const row of rows){
-      const tr=append(body,"tr",row.status==="empty"&&row.office_hours===null?"is-empty":"");
+      const tr=append(body,"tr",row.status==="empty"&&row.office_hours===null?"is-empty":"");tr.dataset.calendarKind=calendarVisualKind(row);
       const date=append(tr,"td");date.dataset.label="День";
       const btn=append(date,"button","day-link",row.day.slice(8)+"."+row.day.slice(5,7)+" · "+new Intl.DateTimeFormat("ru-RU",{weekday:"short",timeZone:"UTC"}).format(new Date(row.day+"T12:00:00Z")));btn.onclick=()=>showDay(row.day);btn.dataset.day=row.day;btn.setAttribute("aria-label",fullDayLabel(row.day)+" · "+row.status_label);
       const plan=row.plan?.status==="off"?"Выходной":row.plan?(row.plan.start||"—")+"–"+(row.plan.end||"—"):"—";
