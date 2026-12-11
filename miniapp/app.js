@@ -2836,6 +2836,7 @@
     const left=track.scrollLeft+cr.left+cr.width/2-tr.left-tr.width/2;
     const animate=smooth&&document.body.dataset.homeMotion==="on"&&!homeReducedMotion.matches;
     track.scrollTo({left:Math.max(0,left),behavior:animate?"smooth":"instant"});
+    queueScheduleDepth();
   }
   function resetScheduleVisual(){
     clearTimeout(mnScheduleScrollTimer);
@@ -2861,12 +2862,12 @@
       const date=append(head,"span","mn-schedule-card-date");
       append(date,"strong","",day.day===agenda.today?"Сегодня":scheduleDateText(day.day,{weekday:"long"}));
       append(date,"small","",scheduleDateText(day.day,{day:"numeric",month:"long"}));
-      const tag=append(head,"span","mn-schedule-card-type");scheduleGlyph(tag,v.kind);append(tag,"span","",v.title);
+      const tag=append(head,"span","mn-schedule-card-type");scheduleGlyph(tag,v.kind);if(v.time)append(tag,"span","",v.title);else tag.setAttribute("aria-label",v.title);
       const bottom=append(card,"span","mn-schedule-card-bottom");
       append(bottom,"strong","mn-schedule-card-time",v.time||v.title);
       append(bottom,"small","mn-schedule-card-note",v.note);
       const badge=append(bottom,"span","mn-schedule-card-status");
-      append(badge,"span","",v.status);append(badge,"span","mn-schedule-status-arrow","›");
+      append(badge,"span","",v.time?"В плане · открыть день":"Открыть день");append(badge,"span","mn-schedule-status-arrow","›");
       card.onclick=()=>i!==mnScheduleIndex?moveScheduleVisual(i,true):openCalendarDay(day.day);
       const dot=append(dots,"button","mn-schedule-dot");dot.type="button";
       dot.setAttribute("aria-label",dateLabel(day.day));dot.onclick=()=>moveScheduleVisual(i,true);
@@ -2888,6 +2889,27 @@
     moveScheduleVisual(mnScheduleIndex,false,false);
     return true;
   }
+  let mnScheduleVisualFrame=0;
+  function paintScheduleDepth(){
+    const track=byId("mn-schedule-track");
+    if(!track)return;
+    const enabled=document.body.dataset.homeMotion==="on"&&!homeReducedMotion.matches;
+    const bounds=track.getBoundingClientRect();
+    const center=bounds.left+bounds.width/2;
+    for(const card of track.children){
+      if(!enabled||bounds.width<1){
+        card.style.removeProperty("--sv-depth");card.style.removeProperty("--sv-parallax");continue;
+      }
+      const b=card.getBoundingClientRect();
+      const distance=Math.max(-1,Math.min(1,(b.left+b.width/2-center)/Math.max(1,bounds.width*.75)));
+      card.style.setProperty("--sv-depth",String((1-Math.abs(distance)*.055).toFixed(3)));
+      card.style.setProperty("--sv-parallax",String((distance*-9).toFixed(2))+"px");
+    }
+  }
+  function queueScheduleDepth(){
+    if(mnScheduleVisualFrame)return;
+    mnScheduleVisualFrame=requestAnimationFrame(()=>{mnScheduleVisualFrame=0;paintScheduleDepth();});
+  }
   function initScheduleVisual(){
     const track=byId("mn-schedule-track");
     if(!track)return;
@@ -2903,7 +2925,7 @@
       [...track.children].forEach((el,i)=>{const a=el.getBoundingClientRect(),d=Math.abs(a.left+a.width/2-center);if(d<dist){dist=d;best=i;}});
       if(best>=0&&best!==mnScheduleIndex){mnScheduleIndex=best;syncScheduleVisual(true);}
     };
-    track.addEventListener("scroll",()=>{clearTimeout(mnScheduleScrollTimer);mnScheduleScrollTimer=setTimeout(settle,110)},{passive:true});
+    track.addEventListener("scroll",()=>{queueScheduleDepth();clearTimeout(mnScheduleScrollTimer);mnScheduleScrollTimer=setTimeout(settle,110)},{passive:true});
     track.addEventListener("scrollend",settle,{passive:true});
     track.addEventListener("keydown",e=>{
       if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;

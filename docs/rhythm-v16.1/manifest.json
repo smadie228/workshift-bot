@@ -1,0 +1,194 @@
+{
+  "release": "rhythm-20261211-v16.1-schedule-polish",
+  "status": "local-acceptance-passed",
+  "base": "V16",
+  "checks": 673,
+  "files": {
+    "app.css": "a654be4fc6ff14e1df7ded3aa620222ce53a39c3b5b9f5bf920bf9dbe673d9ff",
+    "app.js": "cdf7e1f4421872d62aa183338fe6edfdb092c486c7786b30fccf5cc427b18f6e",
+    "index.html": "c6ac2898ec2d3dae16dd2a8f0f0fd7ae18f0e1c2bc09699ba35826d676ff7017"
+  },
+  "reports": {
+    "sheet-qa/report.json": {
+      "status": "passed",
+      "checks": 39,
+      "sha256": "8b502170f86499584d46014e41a025b94c5230a606fcc366d7bfafadb2a4527a"
+    },
+    "qa/report.json": {
+      "status": "passed",
+      "checks": 24,
+      "sha256": "c0b7187ff8cf79b3040dc7a26061bc1a1d10599ca870613d6dbdbb0a7e2acfba"
+    },
+    "regression-v14/report.json": {
+      "status": "passed",
+      "checks": 38,
+      "sha256": "6a9a3ad66a11d461cf7b54f8827b72d721cae01f3ee852fe33193947ccd96423"
+    },
+    "security-release/report.json": {
+      "status": "passed",
+      "checks": 157,
+      "sha256": "afa5b57f2e9795f7517df8d4c07a3d9a32bfd36df25a3d15271a1626e0d7a2fa"
+    },
+    "dashboard-qa/report.json": {
+      "status": "passed",
+      "checks": 27,
+      "sha256": "9d4f4d3438e5a319b9058abee320b65e250a66036fcbd4919e8ae17141cc0de2"
+    },
+    "host-bridge-report.json": {
+      "status": "passed",
+      "checks": 17,
+      "sha256": "2ed980231b800a86856a3ef40404d3d5611fcfe2e379053127814069a51f17d5"
+    },
+    "gesture-recovery-report.json": {
+      "status": "passed",
+      "checks": 12,
+      "sha256": "afb38f10043aeff686f68af34d0a6a93340a45a764d00e45e944e0b63872bb75"
+    },
+    "acceptance/report.json": {
+      "status": "passed",
+      "checks": 36,
+      "sha256": "a3c0f2cc477a98243903035882ce9c4db7ac087a3e032cc58a1acaace1b48d6e"
+    },
+    "design-release/report.json": {
+      "status": "passed",
+      "checks": 264,
+      "sha256": "e3f305881d942ffd4cc729135b8138f8e07d4167f355e99218f3c491ef79d246"
+    },
+    "schedule-visual-qa/report.json": {
+      "status": "passed",
+      "checks": 46,
+      "sha256": "adb464f81b33bf60bb58d77a6d7b2dc568786dd8856f04bd7f9be15b07ddd460"
+    },
+    "polish-qa/report.json": {
+      "status": "passed",
+      "checks": 13,
+      "sha256": "ec45ff20e72426fc50006b051b82c362802f06f242fa36970ac6a72e2fdc3014"
+    }
+  },
+  "productionChanged": false,
+  "nativeTelegramVerified": false,
+  "serverLogicChanged": false,
+  "productionDataUsed": false,
+  "unchangedHomeMarkup": true,
+  "priorCssPreserved": true,
+  "unchangedJsOutsideSchedule": true,
+  "artFiles": 81,
+  "metrics": {
+    "02-day": {
+      "viewport": {
+        "before": [
+          390,
+          844
+        ],
+        "after": [
+          390,
+          844
+        ]
+      },
+      "header": {
+        "before": {
+          "x": 1,
+          "y": 0,
+          "w": 388,
+          "h": 114
+        },
+        "after": {
+          "x": 1,
+          "y": 0,
+          "w": 388,
+          "h": 94
+        }
+      },
+      "card": {
+        "before": {
+          "x": 47,
+          "y": 183,
+          "w": 296,
+          "h": 251
+        },
+        "after": {
+          "x": 53,
+          "y": 159,
+          "w": 285,
+          "h": 216
+        }
+      },
+      "landscape": {
+        "before": {
+          "x": 1,
+          "y": 997,
+          "w": 388,
+          "h": 88
+        },
+        "after": {
+          "x": 1,
+          "y": 740,
+          "w": 388,
+          "h": 49
+        }
+      },
+      "visibleRows": {
+        "before": 3,
+        "after": 3
+      }
+    },
+    "08-small": {
+      "viewport": {
+        "before": [
+          320,
+          620
+        ],
+        "after": [
+          320,
+          620
+        ]
+      },
+      "header": {
+        "before": {
+          "x": 1,
+          "y": 0,
+          "w": 318,
+          "h": 114
+        },
+        "after": {
+          "x": 1,
+          "y": 0,
+          "w": 318,
+          "h": 90
+        }
+      },
+      "card": {
+        "before": {
+          "x": 38,
+          "y": 183,
+          "w": 243,
+          "h": 226
+        },
+        "after": {
+          "x": 38,
+          "y": 149,
+          "w": 243,
+          "h": 175
+        }
+      },
+      "landscape": {
+        "before": {
+          "x": 1,
+          "y": 972,
+          "w": 318,
+          "h": 88
+        },
+        "after": {
+          "x": 1,
+          "y": 537,
+          "w": 318,
+          "h": 28
+        }
+      },
+      "visibleRows": {
+        "before": 0,
+        "after": 1
+      }
+    }
+  }
+}
